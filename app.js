@@ -1936,7 +1936,7 @@
     const groups = [
       { rarity: 5, label: '★★★★★ Легендарные призы (5★)', cls: 'r5' },
       { rarity: 4, label: '★★★★ Эпические призы (4★)', cls: 'r4' },
-      { rarity: 3, label: '★★★ Обычные и весёлые (3★)', cls: 'r3' }
+      { rarity: 3, label: '★★★ Редкие (3★)', cls: 'r3' }
     ];
 
     els.detailsBody.innerHTML = groups
