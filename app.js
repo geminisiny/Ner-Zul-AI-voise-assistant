@@ -31,6 +31,17 @@
       image: 'assets/prize_surprise.jpg?v=4',
       emoji: '🎁',
       quote: '«Небольшая полезная коробочка-сюрприз — точно пригодится в новом году! Осталось только её найти… С Новым Годом!» — Дед Мороз'
+    },
+    grandpa_kiss: {
+      id: 'grandpa_kiss',
+      name: 'Поцелуй с дедом',
+      shortName: 'Поцелуй с дедом',
+      rarity: 3,
+      revealRarity: 5,
+      isBonus: true,
+      image: 'assets/items/grandpa_kiss.jpg',
+      emoji: '💋',
+      quote: '«Ха-ха, попалась! Никаких отговорок — Дед Мороз ждёт свой новогодний поцелуй прямо сейчас! С Новым Годом!» — Дед Мороз'
     }
   };
 
@@ -123,7 +134,9 @@
           : [];
         const soundEnabled = parsed.soundEnabled !== false;
         const finaleShown = Boolean(parsed.finaleShown);
-        return { orderVariant, usedSpins, wonIds, soundEnabled, finaleShown };
+        const bonusUnlocked = Boolean(parsed.bonusUnlocked);
+        const bonusUsed = Boolean(parsed.bonusUsed);
+        return { orderVariant, usedSpins, wonIds, soundEnabled, finaleShown, bonusUnlocked, bonusUsed };
       }
     } catch (_) {
       // Ignore storage errors (private browsing)
@@ -133,7 +146,9 @@
       usedSpins: 0,
       wonIds: [],
       soundEnabled: true,
-      finaleShown: false
+      finaleShown: false,
+      bonusUnlocked: false,
+      bonusUsed: false
     };
   }
 
@@ -152,8 +167,16 @@
   let activeRevealPrize = null;
   let activeIdleAnim = null;
   let finaleTimerId = null;
+  let bonusTimerId = null;
   let finaleDeferredUntilClose = false;
   let finaleAnimId = null;
+
+  function getSpinsLeft() {
+    if (state.usedSpins < TOTAL_SPINS) {
+      return TOTAL_SPINS - state.usedSpins;
+    }
+    return (state.bonusUnlocked && !state.bonusUsed) ? 1 : 0;
+  }
 
   /* =========================================================
      3. HAPTIC ENGINE + GENSHIN-STYLE "В ЛЕСУ РОДИЛАСЬ ЁЛОЧКА" BGM
@@ -771,6 +794,29 @@
         this.tone(f, now + i * 0.055, 0.72, 'sine', 0.08);
       });
     }
+
+    playBonusUnlock() {
+      bgm.duck(true);
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+          navigator.vibrate([25, 50, 25, 50, 65]);
+        } catch (_) {}
+      }
+      const ctx = this.getCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      // Playful Genshin secret-bonus sparkle fanfare!
+      const notes = [587.33, 739.99, 880.0, 1174.66, 1479.98, 1760.0];
+      notes.forEach((f, i) => {
+        this.tone(f, now + i * 0.075, 0.65, 'sine', 0.092);
+        this.tone(f * 2, now + i * 0.075 + 0.015, 0.35, 'triangle', 0.03);
+      });
+      const chime = now + 0.48;
+      [523.25, 659.25, 783.99, 1046.5, 1567.98].forEach((f) => {
+        this.tone(f, chime, 1.25, 'triangle', 0.068);
+      });
+      setTimeout(() => bgm.duck(false), 1800);
+    }
   }
 
   const sfx = new HapticAndSfxEngine();
@@ -781,6 +827,7 @@
   const els = {
     bgCanvas: document.getElementById('bgCanvas'),
     secretResetBtn: document.getElementById('secretResetBtn'),
+    fateCounter: document.getElementById('fateCounter'),
     spinsCountText: document.getElementById('spinsCountText'),
     detailsBtn: document.getElementById('detailsBtn'),
     soundBtn: document.getElementById('soundBtn'),
@@ -1051,12 +1098,14 @@
     const REEL_LENGTH = 62;
     const WIN_INDEX = 48;
 
-    // Dramatic near-miss neighbors so the player genuinely thinks it will stop on Porsche 911, Left Slipper, Cat Tygidyk, etc.!
+    // Dramatic near-miss neighbors so the player genuinely thinks it will stop on Porsche 911, Left Slipper, Cat Tygidyk, iPhone 18, etc.!
     // [WIN-1 (creeping right over this!), WIN+1 (looming right after!), WIN-2, WIN+2]
     const nearMissSets = [
       [DECOY_MAP.porsche, DECOY_MAP.slipper, DECOY_MAP.cat_rice, DECOY_MAP.crab_salad],
       [DECOY_MAP.slipper, DECOY_MAP.wb_unlim, DECOY_MAP.king_fri, DECOY_MAP.knee_crunch],
-      [DECOY_MAP.cat_tygidyk, DECOY_MAP.liver_pancake, DECOY_MAP.rubtsovskaya_flat, DECOY_MAP.grandpa_kiss]
+      [DECOY_MAP.cat_tygidyk, DECOY_MAP.liver_pancake, DECOY_MAP.rubtsovskaya_flat, DECOY_MAP.grandpa_kiss],
+      // Spin 4 (Secret Bonus!): crawls agonizingly over iPhone 18 512 GB right onto "Поцелуй с дедом"!
+      [DECOY_MAP.iphone18, DECOY_MAP.bitcoin, DECOY_MAP.porsche, DECOY_MAP.cash200k]
     ];
     const neighbors = nearMissSets[spinNumber] || nearMissSets[0];
 
@@ -1106,7 +1155,7 @@
   }
 
   function startSpin() {
-    const spinsLeft = TOTAL_SPINS - state.usedSpins;
+    const spinsLeft = getSpinsLeft();
     if (isSpinning || spinsLeft <= 0) return;
 
     sfx.unlock();
@@ -1118,19 +1167,21 @@
       activeIdleAnim = null;
     }
 
-    const currentSpinIndex = state.usedSpins; // 0, 1, or 2
+    const isBonusSpin = state.usedSpins >= TOTAL_SPINS && state.bonusUnlocked && !state.bonusUsed;
+    const currentSpinIndex = isBonusSpin ? 3 : state.usedSpins;
     const order = PRIZE_ORDERS[state.orderVariant];
-    const winnerId = order[currentSpinIndex];
+    const winnerId = isBonusSpin ? 'grandpa_kiss' : order[currentSpinIndex];
     const winnerPrize = PRIZES[winnerId];
 
     // Update UI to spinning state
     els.bannerCard.classList.add('spinning');
-    els.rouletteFrame.classList.remove('lock-4', 'lock-5');
-    els.rouletteStatus.textContent = 'ЗВЁЗДЫ РЕШАЮТ СУДЬБУ…';
+    els.rouletteFrame.classList.remove('lock-3', 'lock-4', 'lock-5');
+    els.rouletteStatus.textContent = isBonusSpin ? 'СЕКРЕТНАЯ КРУТКА ДЕДА…' : 'ЗВЁЗДЫ РЕШАЮТ СУДЬБУ…';
     els.spinBtn.disabled = true;
+    els.spinBtn.classList.remove('bonus-appear');
     els.spinBtn.classList.add('is-spinning');
     els.spinBtnLabel.textContent = 'Крутится рулетка…';
-    els.spinBtnSubText.textContent = 'Загадывай желание ✦';
+    els.spinBtnSubText.textContent = isBonusSpin ? 'Что же там такое? ✦' : 'Загадывай желание ✦';
 
     // Build reel
     const { reel, winIndex } = buildSpinReel(winnerPrize, currentSpinIndex);
@@ -1164,11 +1215,13 @@
       const winCardEl = cardEls[winIndex];
       if (winCardEl) winCardEl.classList.add('winner-locked');
       els.rouletteFrame.classList.remove('suspense-pulse', 'beam-3', 'beam-4', 'beam-5');
-      els.rouletteFrame.classList.add(winnerPrize.rarity === 5 ? 'lock-5' : 'lock-4');
-      els.rouletteStatus.textContent = winnerPrize.rarity === 5
-        ? '★★★★★ ЛЕГЕНДАРНЫЙ СИГНАЛ!'
-        : '★★★★ ЗВЁЗДНЫЙ ОТКЛИК!';
-      sfx.playLock(winnerPrize.rarity === 5);
+      els.rouletteFrame.classList.add(winnerPrize.isBonus ? 'lock-5' : `lock-${winnerPrize.rarity}`);
+      els.rouletteStatus.textContent = winnerPrize.isBonus
+        ? '💋 СЕКРЕТНЫЙ БОНУС ДЕДА!'
+        : winnerPrize.rarity === 5
+          ? '★★★★★ ЛЕГЕНДАРНЫЙ СИГНАЛ!'
+          : '★★★★ ЗВЁЗДНЫЙ ОТКЛИК!';
+      sfx.playLock(winnerPrize.isBonus || winnerPrize.rarity === 5);
 
       function pendulumFrame(now) {
         const u = Math.min(1, (now - pStart) / PENDULUM_MS);
@@ -1216,11 +1269,15 @@
       if (progress < 1) {
         requestAnimationFrame(animateSpin);
       } else {
-        // Record spin immediately so refresh mid-cutscene still preserves state,
-        // while keeping the target slot empty until the flying-gift animation lands!
-        state.usedSpins += 1;
-        state.wonIds.push(winnerPrize.id);
-        pendingSlotIndex = state.wonIds.length - 1;
+        // Record spin immediately so refresh mid-cutscene still preserves state
+        if (isBonusSpin) {
+          state.bonusUsed = true;
+          pendingSlotIndex = -1;
+        } else {
+          state.usedSpins += 1;
+          state.wonIds.push(winnerPrize.id);
+          pendingSlotIndex = state.wonIds.length - 1;
+        }
         saveState();
         updateStaticUI();
 
@@ -1280,7 +1337,7 @@
   }
 
   function playWishCutscene(prize, onComplete) {
-    const isFiveStar = prize.rarity === 5;
+    const isFiveStar = (prize.revealRarity || prize.rarity) === 5;
     const overlay = els.wishCutscene;
     const canvas = els.wishCanvas;
     const ctx = canvas.getContext('2d');
@@ -1962,7 +2019,8 @@
 
   function showRevealModal(prize, playSound = true) {
     activeRevealPrize = prize;
-    const isFiveStar = prize.rarity === 5;
+    const displayRarity = prize.revealRarity || prize.rarity;
+    const isFiveStar = displayRarity === 5;
     const isFreshDrop = isSpinning;
 
     els.revealModal.classList.remove('hidden', 'reveal-closing', 'theme-4', 'theme-5', 'play-entrance', 'instant-view');
@@ -1973,9 +2031,11 @@
     );
 
     els.revealNewBadge.classList.toggle('hidden', !isFreshDrop);
-    els.revealRarityPill.textContent = isFiveStar
-      ? '✦ ЛЕГЕНДАРНЫЙ ДАР • 5★ ✦'
-      : '✦ ЭПИЧЕСКИЙ ДАР • 4★ ✦';
+    els.revealRarityPill.textContent = prize.isBonus
+      ? '✦ СЕКРЕТНЫЙ БОНУС ДЕДА ✦'
+      : isFiveStar
+        ? '✦ ЛЕГЕНДАРНЫЙ ДАР • 5★ ✦'
+        : '✦ ЭПИЧЕСКИЙ ДАР • 4★ ✦';
 
     els.revealImg.src = prize.image;
     els.revealImg.alt = prize.name;
@@ -1984,7 +2044,7 @@
 
     els.revealStars.innerHTML = '';
     const baseDelay = isFreshDrop ? 0.48 : 0.05;
-    for (let i = 0; i < prize.rarity; i++) {
+    for (let i = 0; i < displayRarity; i++) {
       const span = document.createElement('span');
       span.className = 'reveal-star';
       span.textContent = '★';
@@ -1992,9 +2052,11 @@
       els.revealStars.appendChild(span);
     }
 
-    els.claimBtn.querySelector('span').textContent = isFreshDrop
-      ? 'Забрать подарок'
-      : 'Закрыть';
+    els.claimBtn.querySelector('span').textContent = prize.isBonus
+      ? 'Ладно, забираю! 💋'
+      : isFreshDrop
+        ? 'Забрать подарок'
+        : 'Закрыть';
 
     startRevealParticles(isFiveStar, isFreshDrop);
     if (playSound) {
@@ -2189,6 +2251,16 @@
       revealAnimId = null;
     }
 
+    // Finish bonus spin cleanly (no slot overwrite — keeps the 3 real gifts intact!)
+    if (isSpinning) {
+      isSpinning = false;
+      els.bannerCard.classList.remove('spinning');
+      els.rouletteFrame.classList.remove('lock-3', 'lock-4', 'lock-5', 'suspense-pulse');
+      els.spinBtn.classList.remove('is-spinning');
+      updateStaticUI();
+      renderIdleReel();
+    }
+
     if (finaleDeferredUntilClose && state.usedSpins >= TOTAL_SPINS && !state.finaleShown) {
       finaleDeferredUntilClose = false;
       scheduleTreeFinale(650);
@@ -2203,6 +2275,10 @@
       clearTimeout(finaleTimerId);
       finaleTimerId = null;
     }
+    if (bonusTimerId) {
+      clearTimeout(bonusTimerId);
+      bonusTimerId = null;
+    }
     finaleDeferredUntilClose = false;
     els.treeFinaleModal.classList.add('hidden');
     els.treeFinaleModal.classList.remove('finale-closing');
@@ -2210,6 +2286,32 @@
       cancelAnimationFrame(finaleAnimId);
       finaleAnimId = null;
     }
+  }
+
+  function unlockBonusSpin() {
+    if (state.bonusUnlocked || state.bonusUsed) return;
+    state.bonusUnlocked = true;
+    saveState();
+
+    sfx.playBonusUnlock();
+    updateStaticUI();
+
+    // Pop the counter & wake up the Wish button with golden flash
+    els.fateCounter.classList.remove('bonus-pop');
+    void els.fateCounter.offsetWidth;
+    els.fateCounter.classList.add('bonus-pop');
+    setTimeout(() => els.fateCounter.classList.remove('bonus-pop'), 900);
+
+    els.spinBtn.classList.remove('bonus-appear');
+    void els.spinBtn.offsetWidth;
+    els.spinBtn.classList.add('bonus-appear');
+
+    // Brief floating Genshin toast notification
+    const toast = document.createElement('div');
+    toast.className = 'bonus-toast';
+    toast.textContent = '✦ ДЕД МОРОЗ ПОДАРИЛ +1 СЕКРЕТНУЮ КРУТКУ! ✦';
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 3500);
   }
 
   function scheduleTreeFinale(delayMs = 5000) {
@@ -2351,6 +2453,15 @@
         finaleAnimId = null;
       }
     }, 440);
+
+    // 5 seconds after clicking "Спасибо, Дед!", trigger the secret +1 bonus spin ("Поцелуй с дедом")!
+    if (!state.bonusUnlocked && !state.bonusUsed) {
+      if (bonusTimerId) clearTimeout(bonusTimerId);
+      bonusTimerId = setTimeout(() => {
+        bonusTimerId = null;
+        unlockBonusSpin();
+      }, 5000);
+    }
   }
 
   /* =========================================================
@@ -2390,9 +2501,17 @@
   }
 
   function updateStaticUI() {
-    const spinsLeft = Math.max(0, TOTAL_SPINS - state.usedSpins);
+    const spinsLeft = getSpinsLeft();
+    const isBonusReady = state.usedSpins >= TOTAL_SPINS && state.bonusUnlocked && !state.bonusUsed;
     els.spinsCountText.textContent = String(spinsLeft);
-    els.santaSpeech.textContent = SANTA_SPEECHES[spinsLeft];
+
+    if (isBonusReady) {
+      els.santaSpeech.textContent = '«Погоди-ка! За твоё «Спасибо, Дед!» нашлась ещё одна секретная крутка… Крути скорее!»';
+    } else if (state.bonusUsed) {
+      els.santaSpeech.textContent = '«Вот теперь точно всё! Подарки под ёлочкой, а поцелуй — с тебя! С Новым Годом! 💋🎄»';
+    } else {
+      els.santaSpeech.textContent = SANTA_SPEECHES[Math.max(0, TOTAL_SPINS - state.usedSpins)];
+    }
 
     // Update Won Gifts 3-slot tray
     const slots = els.giftsTray.querySelectorAll('.gift-slot');
@@ -2430,17 +2549,25 @@
 
     // Update Spin Button
     if (!isSpinning) {
-      if (spinsLeft > 0) {
+      if (isBonusReady) {
         els.spinBtn.disabled = false;
         els.spinBtn.classList.remove('is-done', 'is-spinning');
+        els.spinBtnLabel.textContent = 'Бонусная крутка ×1';
+        els.spinBtnSubText.textContent = 'Секретный шанс от Деда ✦';
+        els.rouletteStatus.textContent = '✦ БОНУСНАЯ КРУТКА! ✦';
+      } else if (spinsLeft > 0) {
+        els.spinBtn.disabled = false;
+        els.spinBtn.classList.remove('is-done', 'is-spinning', 'bonus-appear');
         els.spinBtnLabel.textContent = 'Помолиться ×1';
         els.spinBtnSubText.textContent = `Осталось круток: ${spinsLeft}`;
         els.rouletteStatus.textContent = 'ЗВЁЗДНАЯ РУЛЕТКА';
       } else {
         els.spinBtn.disabled = true;
-        els.spinBtn.classList.remove('is-spinning');
+        els.spinBtn.classList.remove('is-spinning', 'bonus-appear');
         els.spinBtn.classList.add('is-done');
-        els.spinBtnLabel.textContent = 'Все 3 подарка получены! 🎄';
+        els.spinBtnLabel.textContent = state.bonusUsed
+          ? 'Подарки и бонус получены! 🎄'
+          : 'Все 3 подарка получены! 🎄';
         els.spinBtnSubText.textContent = 'Доступных круток больше нет';
         els.rouletteStatus.textContent = 'С НОВЫМ ГОДОМ! ✦';
       }
@@ -2463,11 +2590,13 @@
     state.usedSpins = 0;
     state.wonIds = [];
     state.finaleShown = false;
+    state.bonusUnlocked = false;
+    state.bonusUsed = false;
     pendingSlotIndex = -1;
     saveState();
 
     sfx.playResetChime();
-    els.rouletteFrame.classList.remove('lock-4', 'lock-5', 'suspense-pulse');
+    els.rouletteFrame.classList.remove('lock-3', 'lock-4', 'lock-5', 'suspense-pulse');
     updateStaticUI();
     renderIdleReel();
   }
