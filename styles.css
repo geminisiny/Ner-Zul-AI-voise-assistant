@@ -345,7 +345,7 @@ body {
 
 .roulette-frame {
   position: relative;
-  height: 158px;
+  height: 162px;
   border-radius: 16px;
   background: linear-gradient(180deg, rgba(11, 17, 38, 0.95), rgba(7, 11, 26, 0.98));
   border: 1.5px solid rgba(230, 198, 124, 0.48);
@@ -470,9 +470,9 @@ body {
   position: relative;
   flex: 0 0 142px;
   width: 142px;
-  height: 138px;
+  height: 142px;
   border-radius: 12px;
-  padding: 7px 11px 9px;
+  padding: 6px 11px 9px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -544,8 +544,8 @@ body {
 .rarity-3 .r-card-stars { color: #8fd0ff; }
 
 .r-card-visual {
-  width: 52px;
-  height: 52px;
+  width: 64px;
+  height: 64px;
   margin-top: 5px;
   display: flex;
   align-items: center;
@@ -554,12 +554,12 @@ body {
 }
 
 .r-card-thumb {
-  width: 52px;
-  height: 52px;
-  border-radius: 10px;
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
   object-fit: cover;
   border: 1px solid rgba(255, 255, 255, 0.38);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.48);
 }
 
 .r-card.rarity-5 .r-card-thumb {
@@ -580,8 +580,8 @@ body {
 
 .r-card-name {
   width: 100%;
-  margin-top: 7px;
-  font-size: 9px;
+  margin-top: 9px;
+  font-size: 9.4px;
   font-weight: 700;
   line-height: 1.18;
   color: #f7f3eb;
@@ -1733,20 +1733,20 @@ body {
     gap: 6px;
   }
   .roulette-frame {
-    height: 142px;
+    height: 146px;
   }
   .r-card {
-    height: 126px;
+    height: 130px;
     padding: 6px 10px 8px;
   }
   .r-card-visual,
   .r-card-thumb {
-    width: 44px;
-    height: 44px;
+    width: 54px;
+    height: 54px;
   }
   .r-card-name {
-    margin-top: 6px;
-    font-size: 8.5px;
+    margin-top: 8px;
+    font-size: 8.8px;
     line-height: 1.16;
   }
   .gift-slot {
