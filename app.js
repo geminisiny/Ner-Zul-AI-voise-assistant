@@ -191,6 +191,8 @@
       this.eventIndex = 0;
       this.nextEventTime = 0;
       this.loopCount = 0;
+      this.fadeInEndTime = 0;
+      this.isDucked = false;
 
       // Extended chromatic pitch table (for lush maj9, m9, Fm6 borrowed nostalgia chords!)
       this.N = {
@@ -317,34 +319,72 @@
     startIfEnabled() {
       if (!state.soundEnabled) return;
       if (!this.initContext()) return;
-      if (this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
-      }
-      const now = this.ctx.currentTime;
-      this.master.gain.cancelScheduledValues(now);
-      this.master.gain.setTargetAtTime(0.25, now, 0.7);
 
-      if (this.isPlaying) return;
-      this.isPlaying = true;
-      this.nextEventTime = now + 0.1;
-      this.timerId = setInterval(() => this.scheduler(), 80);
+      // Never restart or interrupt an already-playing fade-in on extra taps
+      if (this.isPlaying && this.ctx.state === 'running') return;
+
+      const beginFadeAndLoop = () => {
+        if (!state.soundEnabled || !this.ctx || !this.master) return;
+        if (this.isPlaying) return;
+        this.isPlaying = true;
+
+        const now = this.ctx.currentTime;
+        const targetVol = this.isDucked ? 0.11 : 0.25;
+        this.fadeInEndTime = now + 3.05;
+
+        // Smooth perceptual 3-second fade-in from complete silence (anchored for iOS Safari!)
+        this.master.gain.cancelScheduledValues(now);
+        this.master.gain.setValueAtTime(0.0001, now);
+        this.master.gain.linearRampToValueAtTime(targetVol * 0.08, now + 0.7);
+        this.master.gain.linearRampToValueAtTime(targetVol * 0.30, now + 1.5);
+        this.master.gain.linearRampToValueAtTime(targetVol * 0.65, now + 2.3);
+        this.master.gain.linearRampToValueAtTime(targetVol, now + 3.0);
+
+        this.nextEventTime = now + 0.06;
+        if (!this.timerId) {
+          this.timerId = setInterval(() => this.scheduler(), 80);
+        }
+      };
+
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().then(beginFadeAndLoop).catch(() => {});
+      } else {
+        beginFadeAndLoop();
+      }
     }
 
     setEnabled(enabled) {
       if (enabled) {
-        this.startIfEnabled();
+        if (this.isPlaying && this.ctx && this.master) {
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          const now = this.ctx.currentTime;
+          const targetVol = this.isDucked ? 0.11 : 0.25;
+          this.fadeInEndTime = now + 3.05;
+          this.master.gain.cancelScheduledValues(now);
+          this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now);
+          this.master.gain.linearRampToValueAtTime(targetVol, now + 3.0);
+        } else {
+          this.startIfEnabled();
+        }
       } else if (this.ctx && this.master) {
         const now = this.ctx.currentTime;
         this.master.gain.cancelScheduledValues(now);
-        this.master.gain.setTargetAtTime(0.0001, now, 0.2);
+        this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now);
+        this.master.gain.linearRampToValueAtTime(0.0001, now + 0.35);
       }
     }
 
     duck(isDucked) {
-      if (!this.ctx || !this.master || !state.soundEnabled) return;
+      this.isDucked = isDucked;
+      if (!this.ctx || !this.master || !state.soundEnabled || !this.isPlaying) return;
       const now = this.ctx.currentTime;
+      // Don't abruptly jump volume during the initial 3-second fade-in!
+      if (now < this.fadeInEndTime) return;
       this.master.gain.cancelScheduledValues(now);
-      this.master.gain.setTargetAtTime(isDucked ? 0.11 : 0.25, now, 0.3);
+      this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now);
+      this.master.gain.linearRampToValueAtTime(isDucked ? 0.11 : 0.25, now + 0.45);
     }
 
     playFeltPianoCelesta(freq, t, dur, velocity = 0.85, sparkle = false) {
