@@ -28,7 +28,7 @@
       name: 'Маленький сюрприз',
       shortName: 'Маленький сюрприз',
       rarity: 5,
-      image: 'assets/prize_surprise.jpg',
+      image: 'assets/prize_surprise.jpg?v=4',
       emoji: '🎁',
       quote: '«ЛЕГЕНДАРНЫЙ 5★ СЕКРЕТ! Маленькая коробочка с самым особенным подарком уже спрятана и ждёт, когда ты её найдёшь… С Новым Годом!» — Дед Мороз'
     }
@@ -42,7 +42,7 @@
     { id: 'wb_unlim', name: 'Безлимит на Wildberries на 1 день', rarity: 5, image: 'assets/items/wb_unlim.jpg' },
     { id: 'cat_tygidyk', name: 'Кишовий тыгыдык в 3 ночи', rarity: 5, image: 'assets/items/cat_tygidyk.jpg' },
     { id: 'king_fri', name: 'Кинг Фри MAXX', rarity: 5, image: 'assets/items/king_fri.jpg' },
-    { id: 'iphone18', name: 'iPhone 18 512 GB', rarity: 5, image: 'assets/items/iphone18.jpg' },
+    { id: 'iphone18', name: 'iPhone 18 512 GB', rarity: 5, image: 'assets/items/iphone18.jpg?v=4' },
     { id: 'bitcoin', name: '1 Bitcoin', rarity: 5, image: 'assets/items/bitcoin.jpg' },
     { id: 'cash200k', name: '200 000 рублей', rarity: 5, image: 'assets/items/cash200k.jpg' },
     { id: 'japan', name: 'Путешествие в Японию', rarity: 5, image: 'assets/items/japan.jpg' },
@@ -50,7 +50,7 @@
     { id: 'macbook', name: 'MacBook Pro M6', rarity: 5, image: 'assets/items/macbook.jpg' },
 
     // 4★ Epic & fun medium prizes
-    { id: 'magnesium_b6', name: 'Магний Б6', rarity: 4, image: 'assets/items/magnesium_b6.jpg' },
+    { id: 'magnesium_b6', name: 'Магний Б6', rarity: 4, image: 'assets/items/magnesium_b6.jpg?v=4' },
     { id: 'yandex_go', name: 'Сертификат Яндекс Go на 10 000 рублей', rarity: 4, image: 'assets/items/yandex_go.jpg' },
     { id: 'nerve_cells', name: 'Нервные клетки (1000 штук)', rarity: 4, image: 'assets/items/nerve_cells.jpg' },
     { id: 'ny_mood', name: 'Новогоднее настроение', rarity: 4, image: 'assets/items/ny_mood.jpg' },
