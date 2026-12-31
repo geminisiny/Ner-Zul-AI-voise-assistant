@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#090e1f" />
+  <title>Дары Деда Мороза — Новогодняя Молитва</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Ambient Starfield & Snow Canvas -->
+  <canvas id="bgCanvas" aria-hidden="true"></canvas>
+
+  <!-- Main App Shell -->
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div class="top-left">
+        <!-- Subtle inconspicuous reset snowflake button -->
+        <button
+          id="secretResetBtn"
+          class="secret-snowflake"
+          type="button"
+          aria-label="Снежинка"
+          title=""
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/>
+            <path d="M12 5l2-2M12 5l-2-2M12 19l2 2M12 19l-2 2M5 12l-2-2M5 12l-2 2M19 12l2-2M19 12l2 2"/>
+          </svg>
+        </button>
+
+        <div class="brand-chip">
+          <span class="star-glyph">✦</span>
+          <span class="brand-text">МОЛИТВА</span>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <div class="fate-counter" id="fateCounter" aria-live="polite">
+          <span class="fate-orb" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18">
+              <defs>
+                <radialGradient id="fateGrad" cx="35%" cy="35%" r="70%">
+                  <stop offset="0%" stop-color="#fff9db"/>
+                  <stop offset="45%" stop-color="#90e0ff"/>
+                  <stop offset="100%" stop-color="#d78bff"/>
+                </radialGradient>
+              </defs>
+              <path d="M12 1.5L14.8 9.2L22.5 12L14.8 14.8L12 22.5L9.2 14.8L1.5 12L9.2 9.2Z" fill="url(#fateGrad)"/>
+            </svg>
+          </span>
+          <span class="fate-value" id="spinsCountText">3</span>
+          <span class="fate-max">/ 3</span>
+        </div>
+
+        <button id="detailsBtn" class="icon-pill-btn" type="button" aria-label="Список призов">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 16v-4"/>
+            <path d="M12 8h.01"/>
+          </svg>
+        </button>
+
+        <button id="soundBtn" class="icon-pill-btn" type="button" aria-label="Звук">
+          <svg id="soundOnIcon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg id="soundOffIcon" class="hidden" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Genshin Event Banner Card -->
+    <section class="banner-card" aria-label="Баннер Деда Мороза">
+      <img
+        src="assets/santa_banner.jpg"
+        alt="Дед Мороз — Новогодняя Молитва"
+        class="banner-art"
+        draggable="false"
+      />
+      <div class="banner-vignette"></div>
+      <div class="banner-ornament-top"></div>
+      <div class="banner-ornament-bottom"></div>
+
+      <div class="banner-tag">
+        <span class="tag-dot"></span>
+        <span>НОВОГОДНЕЕ СОБЫТИЕ</span>
+      </div>
+
+      <div class="banner-content">
+        <div class="banner-eyebrow">✦ БЛАГОСЛОВЕНИЕ ДЕДА МОРОЗА ✦</div>
+        <h1 class="banner-title">Зимнее Чудо</h1>
+        <p class="banner-subtitle" id="santaSpeech">
+          «Крути звёздную рулетку! У тебя есть 3 волшебные попытки — пусть Новый год исполнит желание!»
+        </p>
+      </div>
+    </section>
+
+    <!-- Roulette Section -->
+    <section class="roulette-section" aria-label="Рулетка подарков">
+      <div class="roulette-header">
+        <span class="ornament-line"></span>
+        <span class="roulette-label" id="rouletteStatus">ЗВЁЗДНАЯ РУЛЕТКА</span>
+        <span class="ornament-line"></span>
+      </div>
+
+      <div class="roulette-frame" id="rouletteFrame">
+        <!-- Center Golden Marker -->
+        <div class="roulette-pointer pointer-top" id="pointerTop" aria-hidden="true"></div>
+        <div class="roulette-center-beam" aria-hidden="true"></div>
+        <div class="roulette-pointer pointer-bottom" id="pointerBottom" aria-hidden="true"></div>
+
+        <!-- Edge Fades -->
+        <div class="roulette-fade fade-left" aria-hidden="true"></div>
+        <div class="roulette-fade fade-right" aria-hidden="true"></div>
+
+        <!-- Moving Track -->
+        <div class="roulette-viewport" id="rouletteViewport">
+          <div class="roulette-track" id="rouletteTrack"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Dock: Won Gifts + Spin Button -->
+    <footer class="bottom-dock">
+      <!-- Won Gifts Tray (3 slots) -->
+      <div class="gifts-tray" id="giftsTray" aria-label="Выигранные подарки">
+        <button class="gift-slot empty" data-slot="0" type="button" disabled>
+          <span class="slot-index">I</span>
+          <span class="slot-placeholder">✦</span>
+          <span class="slot-label">Подарок 1</span>
+        </button>
+        <button class="gift-slot empty" data-slot="1" type="button" disabled>
+          <span class="slot-index">II</span>
+          <span class="slot-placeholder">✦</span>
+          <span class="slot-label">Подарок 2</span>
+        </button>
+        <button class="gift-slot empty" data-slot="2" type="button" disabled>
+          <span class="slot-index">III</span>
+          <span class="slot-placeholder">✦</span>
+          <span class="slot-label">Подарок 3</span>
+        </button>
+      </div>
+
+      <!-- Main Genshin Wish Button -->
+      <button id="spinBtn" class="wish-btn" type="button">
+        <span class="wish-btn-shimmer" aria-hidden="true"></span>
+        <span class="wish-btn-main" id="spinBtnLabel">Помолиться ×1</span>
+        <span class="wish-btn-sub" id="spinBtnSub">
+          <span class="mini-star">✦</span>
+          <span id="spinBtnSubText">Осталось круток: 3</span>
+        </span>
+      </button>
+    </footer>
+  </div>
+
+  <!-- Fullscreen Genshin Wish Meteor Cutscene Overlay -->
+  <div id="wishCutscene" class="cutscene-overlay hidden" role="dialog" aria-modal="true" aria-label="Анимация молитвы">
+    <canvas id="wishCanvas"></canvas>
+    <div id="wishFlash" class="wish-flash"></div>
+    <button id="skipCutsceneBtn" class="skip-btn" type="button">Пропустить ▸</button>
+  </div>
+
+  <!-- Fullscreen Genshin Prize Reveal Modal -->
+  <div id="revealModal" class="reveal-overlay hidden" role="dialog" aria-modal="true" aria-label="Выигранный подарок">
+    <div class="reveal-backdrop"></div>
+    <div class="reveal-rays" id="revealRays" aria-hidden="true"></div>
+    <canvas id="revealParticles" aria-hidden="true"></canvas>
+
+    <div class="reveal-card" id="revealCard">
+      <div class="reveal-rarity-pill" id="revealRarityPill">ЭПИЧЕСКИЙ ДАР</div>
+
+      <div class="reveal-art-wrap" id="revealArtWrap">
+        <div class="reveal-art-ring"></div>
+        <img id="revealImg" class="reveal-img" src="" alt="" />
+      </div>
+
+      <div class="reveal-stars" id="revealStars" aria-label="Редкость"></div>
+
+      <h2 class="reveal-title" id="revealTitle"></h2>
+      <p class="reveal-quote" id="revealQuote"></p>
+
+      <button id="claimBtn" class="claim-btn" type="button">
+        <span>Забрать подарок</span>
+        <span class="claim-star">✦</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Pool Details Modal (Genshin Style) -->
+  <div id="detailsModal" class="details-overlay hidden" role="dialog" aria-modal="true" aria-label="Детали молитвы">
+    <div class="details-sheet">
+      <div class="details-header">
+        <div>
+          <div class="details-eyebrow">✦ СПИСОК НАГРАД ✦</div>
+          <h2 class="details-title">Дары Деда Мороза</h2>
+        </div>
+        <button id="closeDetailsBtn" class="close-circle-btn" type="button" aria-label="Закрыть">✕</button>
+      </div>
+
+      <div class="details-rates">
+        <div class="rate-badge rate-5"><span>★★★★★</span><strong>0.6%</strong></div>
+        <div class="rate-badge rate-4"><span>★★★★</span><strong>5.1%</strong></div>
+        <div class="rate-badge rate-3"><span>★★★</span><strong>94.3%</strong></div>
+      </div>
+
+      <div class="details-body" id="detailsBody"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
