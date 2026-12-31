@@ -1749,9 +1749,9 @@
           setTimeout(() => landedSlotEl.classList.remove('slot-just-landed'), 720);
         }
 
-        // After all 3 gifts are opened & collected, show the Genshin under-the-tree finale in 10 seconds!
+        // After all 3 gifts are opened & collected, show the Genshin under-the-tree finale in 5 seconds!
         if (state.usedSpins >= TOTAL_SPINS && !state.finaleShown) {
-          scheduleTreeFinale(10000);
+          scheduleTreeFinale(5000);
         }
       });
       return;
@@ -1788,7 +1788,7 @@
     }
   }
 
-  function scheduleTreeFinale(delayMs = 10000) {
+  function scheduleTreeFinale(delayMs = 5000) {
     if (finaleTimerId) clearTimeout(finaleTimerId);
     finaleTimerId = setTimeout(() => {
       finaleTimerId = null;
