@@ -156,223 +156,113 @@
   let finaleAnimId = null;
 
   /* =========================================================
-     3. WEB AUDIO SYNTHESIZER (iOS Safari Safe)
+     3. HAPTIC ENGINE (iOS Taptic Switch + Android Vibrate, No Sound)
      ========================================================= */
-  class SoundEngine {
+  class HapticEngine {
     constructor() {
-      this.ctx = null;
+      this.iosLabel = document.getElementById('iosHapticLabel');
+      this.iosSwitch = document.getElementById('iosHapticSwitch');
     }
 
     unlock() {
-      if (!state.soundEnabled) return;
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      if (!this.ctx) {
-        this.ctx = new AudioCtx();
-      }
-      if (this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
+      // No audio context needed
+    }
+
+    pulseIOS() {
+      if (!state.soundEnabled || !this.iosLabel) return;
+      try {
+        this.iosLabel.click();
+      } catch (_) {
+        // Ignore on unsupported browsers
       }
     }
 
-    tone(freq, startTime, duration, type = 'sine', peakGain = 0.12, endFreq = null) {
-      if (!this.ctx || !state.soundEnabled) return;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, startTime);
-      if (endFreq) {
-        osc.frequency.exponentialRampToValueAtTime(endFreq, startTime + duration);
+    vibrate(pattern) {
+      if (!state.soundEnabled) return;
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+          navigator.vibrate(pattern);
+          return;
+        } catch (_) {
+          // Fallback to iOS switch
+        }
       }
-      gain.gain.setValueAtTime(0.0001, startTime);
-      gain.gain.exponentialRampToValueAtTime(peakGain, startTime + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(startTime);
-      osc.stop(startTime + duration + 0.02);
+      this.pulseIOS();
     }
 
     playClick() {
-      this.unlock();
-      if (!this.ctx || !state.soundEnabled) return;
-      const now = this.ctx.currentTime;
-      this.tone(720, now, 0.07, 'triangle', 0.08, 980);
-      this.tone(1440, now + 0.015, 0.06, 'sine', 0.04);
+      this.vibrate(14);
     }
 
     playTick(rarity = 3) {
-      if (!this.ctx || !state.soundEnabled) return;
-      const now = this.ctx.currentTime;
-      const base = rarity === 5 ? 1180 : rarity === 4 ? 920 : 690;
-      this.tone(base, now, 0.038, 'triangle', rarity === 5 ? 0.095 : 0.065, base * 0.65);
+      // Subtle vibration ticks on Android (iOS only triggers Taptic on direct taps)
+      if (!state.soundEnabled) return;
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+          navigator.vibrate(rarity === 5 ? 16 : rarity === 4 ? 11 : 7);
+        } catch (_) {}
+      }
     }
 
     playLock(isFiveStar) {
-      if (!this.ctx || !state.soundEnabled) return;
-      const now = this.ctx.currentTime;
-      const notes = isFiveStar ? [523.25, 659.25, 783.99, 1046.5] : [440, 554.37, 659.25];
-      notes.forEach((f, idx) => {
-        this.tone(f, now + idx * 0.055, 0.45, 'triangle', 0.09);
-      });
+      if (!state.soundEnabled) return;
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+          navigator.vibrate(isFiveStar ? [25, 40, 45] : [20, 35, 25]);
+        } catch (_) {}
+      }
     }
 
     playWishMeteor(isFiveStar) {
-      if (!this.ctx || !state.soundEnabled) return;
-      const now = this.ctx.currentTime;
-
-      // 1. Filtered cosmic wind whoosh (white noise through sweeping bandpass filter)
-      try {
-        const dur = 2.75;
-        const sampleRate = this.ctx.sampleRate;
-        const buf = this.ctx.createBuffer(1, Math.floor(sampleRate * dur), sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < data.length; i++) {
-          data[i] = Math.random() * 2 - 1;
-        }
-        const noise = this.ctx.createBufferSource();
-        noise.buffer = buf;
-
-        const filter = this.ctx.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.Q.setValueAtTime(2.6, now);
-        filter.frequency.setValueAtTime(260, now);
-        filter.frequency.exponentialRampToValueAtTime(1650, now + 1.15);
-        filter.frequency.exponentialRampToValueAtTime(3200, now + 2.15);
-        filter.frequency.exponentialRampToValueAtTime(420, now + dur);
-
-        const nGain = this.ctx.createGain();
-        nGain.gain.setValueAtTime(0.0001, now);
-        nGain.gain.exponentialRampToValueAtTime(0.06, now + 0.5);
-        nGain.gain.exponentialRampToValueAtTime(isFiveStar ? 0.12 : 0.085, now + 1.2);
-        nGain.gain.exponentialRampToValueAtTime(0.14, now + 2.25);
-        nGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-
-        noise.connect(filter);
-        filter.connect(nGain);
-        nGain.connect(this.ctx.destination);
-        noise.start(now);
-        noise.stop(now + dur + 0.05);
-      } catch (_) {
-        // Fallback silently if noise buffer unsupported
+      if (!state.soundEnabled) return;
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+          navigator.vibrate(isFiveStar ? [18, 90, 24, 90, 45] : [16, 100, 30]);
+        } catch (_) {}
       }
-
-      // 2. Blue fakeout starry glide (0.0s -> 1.0s)
-      const blueGlide = [523.25, 659.25, 783.99, 987.77];
-      blueGlide.forEach((f, i) => {
-        this.tone(f, now + i * 0.18, 0.7, 'sine', 0.045);
-      });
-
-      // 3. Color-Turn Ignition (~1.12s): Violet shimmer (4★) or Golden Fanfare (5★)
-      const ign = now + 1.12;
-      const ignitionArp = isFiveStar
-        ? [523.25, 659.25, 783.99, 987.77, 1174.66, 1318.51, 1567.98, 2093.0]
-        : [440.0, 554.37, 659.25, 880.0, 1108.73, 1318.51];
-      ignitionArp.forEach((f, i) => {
-        this.tone(f, ign + i * 0.095, 0.9, 'sine', isFiveStar ? 0.07 : 0.058);
-        this.tone(f * 2, ign + i * 0.095 + 0.02, 0.45, 'triangle', 0.022);
-      });
-
-      // Warm orchestral pad swell on ignition
-      const pad = isFiveStar ? [261.63, 392.0, 493.88, 587.33] : [220.0, 329.63, 440.0];
-      pad.forEach((f) => this.tone(f, ign + 0.05, 1.35, 'triangle', 0.055));
-
-      // 4. Camera Dive & Supernova Impact (~2.22s)
-      const impact = now + 2.22;
-      this.tone(125, impact, 0.72, 'sine', 0.18, 36); // Sub-bass boom
-      const burstChord = isFiveStar
-        ? [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5, 1318.51]
-        : [293.66, 369.99, 440.0, 587.33, 880.0, 1174.66];
-      burstChord.forEach((f) => {
-        this.tone(f, impact, 1.45, 'triangle', 0.068);
-      });
     }
 
     playReveal(isFiveStar) {
-      if (!this.ctx || !state.soundEnabled) return;
-      const now = this.ctx.currentTime;
-
-      // Silhouette flash resonance (0.0s)
-      this.tone(isFiveStar ? 783.99 : 659.25, now, 0.45, 'sine', 0.065);
-
-      // Color-snap impact chord (0.35s)
-      const snap = now + 0.35;
-      const snapChord = isFiveStar
-        ? [261.63, 392.0, 523.25, 659.25, 987.77, 1567.98]
-        : [220.0, 329.63, 440.0, 554.37, 880.0];
-      snapChord.forEach((f) => this.tone(f, snap, 1.15, 'triangle', 0.065));
-
-      // Per-star ascending harp pings synced with CSS star slams (0.48s+)
-      const starCount = isFiveStar ? 5 : 4;
-      const scale = isFiveStar
-        ? [523.25, 659.25, 783.99, 987.77, 1318.51]
-        : [440.0, 554.37, 659.25, 880.0];
-      for (let i = 0; i < starCount; i++) {
-        const st = now + 0.48 + i * 0.115;
-        this.tone(scale[i], st, 0.72, 'sine', 0.092);
-        this.tone(scale[i] * 2, st + 0.015, 0.38, 'triangle', 0.032);
+      if (!state.soundEnabled) return;
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+          navigator.vibrate(isFiveStar ? [30, 50, 30, 50, 70] : [24, 45, 40]);
+        } catch (_) {}
       }
-
-      // Lush final shimmer bell chord
-      const finale = now + 0.54 + starCount * 0.115;
-      const chord = isFiveStar
-        ? [261.63, 392.0, 523.25, 659.25, 783.99, 1046.5, 1567.98]
-        : [220.0, 329.63, 440.0, 554.37, 659.25, 1108.73];
-      chord.forEach((f) => this.tone(f, finale, 1.55, 'sine', 0.058));
     }
 
     playResetChime() {
-      this.unlock();
-      if (!this.ctx || !state.soundEnabled) return;
-      const now = this.ctx.currentTime;
-      this.tone(1174.66, now, 0.22, 'sine', 0.045);
-      this.tone(1567.98, now + 0.08, 0.28, 'sine', 0.045);
+      this.vibrate([12, 35, 12]);
     }
 
     playClaimFly() {
-      this.unlock();
-      if (!this.ctx || !state.soundEnabled) return;
-      const now = this.ctx.currentTime;
-      this.tone(587.33, now, 0.22, 'sine', 0.07, 1174.66);
-      this.tone(880.0, now + 0.06, 0.26, 'triangle', 0.05, 1318.51);
+      this.vibrate(18);
     }
 
     playSlotLand(isFiveStar) {
-      if (!this.ctx || !state.soundEnabled) return;
-      const now = this.ctx.currentTime;
-      const notes = isFiveStar ? [783.99, 1046.5, 1567.98] : [659.25, 880.0, 1318.51];
-      notes.forEach((f, idx) => {
-        this.tone(f, now + idx * 0.045, 0.42, 'sine', 0.085);
-      });
+      if (!state.soundEnabled) return;
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+          navigator.vibrate(isFiveStar ? [22, 35, 36] : 22);
+        } catch (_) {}
+      }
     }
 
     playTreeFinale() {
-      this.unlock();
-      if (!this.ctx || !state.soundEnabled) return;
-      const now = this.ctx.currentTime;
-      // Magical Genshin Quest Complete harp glissando + festive bell chord
-      const arp = [392.0, 493.88, 587.33, 783.99, 987.77, 1174.66, 1567.98];
-      arp.forEach((f, i) => {
-        this.tone(f, now + i * 0.085, 0.95, 'sine', 0.068);
-        this.tone(f * 2, now + i * 0.085 + 0.02, 0.45, 'triangle', 0.022);
-      });
-      const chordTime = now + 0.56;
-      [261.63, 392.0, 523.25, 659.25, 783.99, 1046.5].forEach((f) => {
-        this.tone(f, chordTime, 1.8, 'triangle', 0.062);
-      });
+      if (!state.soundEnabled) return;
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+          navigator.vibrate([22, 60, 22, 60, 55]);
+        } catch (_) {}
+      }
     }
 
     playThankYouSanta() {
-      this.unlock();
-      if (!this.ctx || !state.soundEnabled) return;
-      const now = this.ctx.currentTime;
-      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
-        this.tone(f, now + i * 0.055, 0.7, 'sine', 0.075);
-      });
+      this.vibrate([18, 40, 28]);
     }
   }
 
-  const sfx = new SoundEngine();
+  const sfx = new HapticEngine();
 
   /* =========================================================
      4. DOM REFERENCES
@@ -742,11 +632,11 @@
 
     const viewportCenter = els.rouletteViewport.clientWidth / 2;
     const startOffset = 0;
-    // Land near the left inner edge of the winning card (20..34px past the border from WIN-1)
-    // so the pointer crawls agonizingly over WIN-1 (e.g. "Porsche 911" / "Один левый тапок")
-    // and barely slips across the border at the very last moment!
-    const edgeOffset = -(32 + Math.random() * 14);
-    const targetOffset = winIndex * CARD_STEP + CARD_WIDTH / 2 - viewportCenter + edgeOffset;
+    const exactCenterOffset = winIndex * CARD_STEP + CARD_WIDTH / 2 - viewportCenter;
+    // Land near the left inner edge of the winning card so the pointer crawls agonizingly over WIN-1
+    // (e.g. "Porsche 911" / "Один левый тапок"), then magnetically swings into dead-center like a pendulum!
+    const edgeOffset = -(34 + Math.random() * 12);
+    const targetOffset = exactCenterOffset + edgeOffset;
 
     const DURATION = 5800;
     const startTime = performance.now();
@@ -755,6 +645,36 @@
     function easeSuspenseOut(t) {
       // Strong front momentum + agonizing slow crawl across the last 2 cards without ever stalling
       return 0.80 * (1 - Math.pow(1 - t, 4.9)) + 0.20 * (1 - Math.pow(1 - t, 2.25));
+    }
+
+    function animateMagneticPendulum(onSettled) {
+      const PENDULUM_MS = 960;
+      const pStart = performance.now();
+      const winCardEl = cardEls[winIndex];
+      if (winCardEl) winCardEl.classList.add('winner-locked');
+      els.rouletteFrame.classList.remove('suspense-pulse', 'beam-3', 'beam-4', 'beam-5');
+      els.rouletteFrame.classList.add(winnerPrize.rarity === 5 ? 'lock-5' : 'lock-4');
+      els.rouletteStatus.textContent = winnerPrize.rarity === 5
+        ? '★★★★★ ЛЕГЕНДАРНЫЙ СИГНАЛ!'
+        : '★★★★ ЗВЁЗДНЫЙ ОТКЛИК!';
+      sfx.playLock(winnerPrize.rarity === 5);
+
+      function pendulumFrame(now) {
+        const u = Math.min(1, (now - pStart) / PENDULUM_MS);
+        // Damped harmonic oscillator pulling smoothly from edgeOffset -> 0 with gentle side-to-side swing
+        const dampedDelta = edgeOffset * Math.exp(-3.2 * u) * (1 - u) * Math.cos(Math.PI * 3.5 * u);
+        const x = exactCenterOffset + dampedDelta;
+        els.rouletteTrack.style.transform = `translate3d(${-x}px, 0, 0)`;
+
+        if (u < 1) {
+          requestAnimationFrame(pendulumFrame);
+        } else {
+          els.rouletteTrack.style.transform = `translate3d(${-exactCenterOffset}px, 0, 0)`;
+          onSettled();
+        }
+      }
+
+      requestAnimationFrame(pendulumFrame);
     }
 
     function animateSpin(now) {
@@ -785,16 +705,6 @@
       if (progress < 1) {
         requestAnimationFrame(animateSpin);
       } else {
-        // Locked onto the winning prize!
-        els.rouletteFrame.classList.remove('suspense-pulse', 'beam-3', 'beam-4', 'beam-5');
-        const winCardEl = cardEls[winIndex];
-        if (winCardEl) winCardEl.classList.add('winner-locked');
-        els.rouletteFrame.classList.add(winnerPrize.rarity === 5 ? 'lock-5' : 'lock-4');
-        els.rouletteStatus.textContent = winnerPrize.rarity === 5
-          ? '★★★★★ ЛЕГЕНДАРНЫЙ СИГНАЛ!'
-          : '★★★★ ЗВЁЗДНЫЙ ОТКЛИК!';
-        sfx.playLock(winnerPrize.rarity === 5);
-
         // Record spin immediately so refresh mid-cutscene still preserves state,
         // while keeping the target slot empty until the flying-gift animation lands!
         state.usedSpins += 1;
@@ -803,11 +713,14 @@
         saveState();
         updateStaticUI();
 
-        setTimeout(() => {
-          playWishCutscene(winnerPrize, () => {
-            showRevealModal(winnerPrize, true);
-          });
-        }, 620);
+        // Magnetic damped pendulum pulling the landed prize dead-center under the golden line!
+        animateMagneticPendulum(() => {
+          setTimeout(() => {
+            playWishCutscene(winnerPrize, () => {
+              showRevealModal(winnerPrize, true);
+            });
+          }, 260);
+        });
       }
     }
 
@@ -2049,8 +1962,51 @@
   }
 
   /* =========================================================
-     11. EVENT LISTENERS & BOOTSTRAP
+     11. TACTILE BUTTON CLICK ANIMATION & EVENT LISTENERS
      ========================================================= */
+  function attachButtonClickFeedback() {
+    const selector = '.wish-btn, .claim-btn, .finale-btn, .icon-pill-btn, .close-circle-btn, .skip-btn, .gift-slot.filled';
+
+    document.addEventListener('pointerdown', (e) => {
+      const btn = e.target.closest(selector);
+      if (!btn || btn.disabled) return;
+      btn.classList.remove('btn-click-snap');
+      btn.classList.add('btn-pressed');
+    });
+
+    const releaseAll = () => {
+      document.querySelectorAll('.btn-pressed').forEach((b) => b.classList.remove('btn-pressed'));
+    };
+    document.addEventListener('pointerup', releaseAll);
+    document.addEventListener('pointercancel', releaseAll);
+
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest(selector);
+      if (!btn || btn.disabled) return;
+
+      btn.classList.remove('btn-pressed', 'btn-click-snap');
+      void btn.offsetWidth;
+      btn.classList.add('btn-click-snap');
+      setTimeout(() => btn.classList.remove('btn-click-snap'), 360);
+
+      // Luminous Genshin tap ripple expanding from exact tap coordinates
+      const rect = btn.getBoundingClientRect();
+      const rx = (e.clientX && rect.width) ? e.clientX - rect.left : rect.width / 2;
+      const ry = (e.clientY && rect.height) ? e.clientY - rect.top : rect.height / 2;
+      const ripple = document.createElement('span');
+      ripple.className = 'btn-tap-ripple';
+      const sz = Math.max(rect.width, rect.height) * 0.75;
+      ripple.style.width = `${sz}px`;
+      ripple.style.height = `${sz}px`;
+      ripple.style.left = `${rx}px`;
+      ripple.style.top = `${ry}px`;
+      btn.appendChild(ripple);
+      setTimeout(() => ripple.remove(), 500);
+    }, true);
+  }
+
+  attachButtonClickFeedback();
+
   els.spinBtn.addEventListener('click', startSpin);
   els.claimBtn.addEventListener('click', closeRevealModal);
   els.thanksSantaBtn.addEventListener('click', closeTreeFinale);

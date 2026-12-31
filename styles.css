@@ -51,6 +51,64 @@ body {
   display: none !important;
 }
 
+/* Visually hidden iOS Safari Taptic switch carrier */
+.sr-haptic {
+  position: fixed;
+  top: -120px;
+  left: -120px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+
+/* ================= TACTILE BUTTON CLICK ANIMATION ================= */
+.btn-pressed {
+  transform: translateY(2.5px) scale(0.955) !important;
+  filter: brightness(0.93) !important;
+  transition: transform 0.06s ease, filter 0.06s ease !important;
+}
+
+.btn-click-snap {
+  animation: btnClickRebound 0.34s cubic-bezier(0.22, 1.48, 0.36, 1) forwards;
+}
+
+@keyframes btnClickRebound {
+  0% {
+    transform: translateY(2.5px) scale(0.955);
+    filter: brightness(0.94);
+  }
+  42% {
+    transform: translateY(-1px) scale(1.028);
+    filter: brightness(1.09);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    filter: brightness(1);
+  }
+}
+
+.btn-tap-ripple {
+  position: absolute;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  background: radial-gradient(circle, rgba(255, 248, 214, 0.85) 0%, rgba(255, 214, 110, 0.42) 48%, rgba(255, 214, 110, 0) 75%);
+  pointer-events: none;
+  z-index: 6;
+  animation: tapRippleOut 0.48s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes tapRippleOut {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(0.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.8);
+  }
+}
+
 /* Ambient Snow & Starfield Canvas */
 #bgCanvas {
   position: fixed;
@@ -174,6 +232,8 @@ body {
 }
 
 .icon-pill-btn {
+  position: relative;
+  overflow: hidden;
   width: 32px;
   height: 32px;
   padding: 0;
@@ -185,7 +245,7 @@ body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform 0.15s ease, background 0.2s ease;
+  transition: transform 0.14s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
 
 .icon-pill-btn:active {
@@ -1536,6 +1596,7 @@ body {
 
 .claim-btn {
   position: relative;
+  overflow: hidden;
   z-index: 2;
   width: 100%;
   max-width: 274px;
@@ -1865,6 +1926,8 @@ body {
 }
 
 .close-circle-btn {
+  position: relative;
+  overflow: hidden;
   width: 34px;
   height: 34px;
   border-radius: 50%;
