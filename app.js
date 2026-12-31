@@ -12,7 +12,7 @@
       rarity: 4,
       image: 'assets/prize_blanket.jpg',
       emoji: '🌌',
-      quote: '«Пусть зимними вечерами тебя согревает мягкий серый плед, а волшебные олени тихо светятся в темноте!» — Дед Мороз'
+      quote: '«Пусть зимними вечерами тебя согревает тёплый уютный плед, а волшебные олени тихо светятся в темноте!» — Дед Мороз'
     },
     sweets: {
       id: 'sweets',
@@ -36,49 +36,49 @@
 
   const DECOY_ITEMS = [
     // 5★ Legendary temptations & iconic jokes
-    { id: 'salary', name: 'Зарплата', rarity: 5, image: 'assets/items/salary.svg' },
+    { id: 'salary', name: 'Зарплата', rarity: 5, image: 'assets/items/salary.jpg' },
     { id: 'cat_rice', name: 'Рис с запахом кошечки', rarity: 5, image: 'assets/items/cat_rice.jpg' },
     { id: 'rubtsovskaya_flat', name: 'Трёхкомнатная квартира на Рубцовской 10Б', rarity: 5, image: 'assets/items/rubtsovskaya_flat.jpg' },
     { id: 'wb_unlim', name: 'Безлимит на Wildberries на 1 день', rarity: 5, image: 'assets/items/wb_unlim.jpg' },
-    { id: 'cat_tygidyk', name: 'Кишовий тыгыдык в 3 ночи', rarity: 5, image: 'assets/items/cat_tygidyk.svg' },
+    { id: 'cat_tygidyk', name: 'Кишовий тыгыдык в 3 ночи', rarity: 5, image: 'assets/items/cat_tygidyk.jpg' },
     { id: 'king_fri', name: 'Кинг Фри MAXX', rarity: 5, image: 'assets/items/king_fri.jpg' },
-    { id: 'iphone18', name: 'iPhone 18 512 GB', rarity: 5, image: 'assets/items/iphone18.svg' },
-    { id: 'bitcoin', name: '1 Bitcoin', rarity: 5, image: 'assets/items/bitcoin.svg' },
-    { id: 'cash200k', name: '200 000 рублей', rarity: 5, image: 'assets/items/cash200k.svg' },
+    { id: 'iphone18', name: 'iPhone 18 512 GB', rarity: 5, image: 'assets/items/iphone18.jpg' },
+    { id: 'bitcoin', name: '1 Bitcoin', rarity: 5, image: 'assets/items/bitcoin.jpg' },
+    { id: 'cash200k', name: '200 000 рублей', rarity: 5, image: 'assets/items/cash200k.jpg' },
     { id: 'japan', name: 'Путешествие в Японию', rarity: 5, image: 'assets/items/japan.jpg' },
     { id: 'porsche', name: 'Porsche 911', rarity: 5, image: 'assets/items/porsche.jpg' },
-    { id: 'macbook', name: 'MacBook Pro M6', rarity: 5, image: 'assets/items/macbook.svg' },
+    { id: 'macbook', name: 'MacBook Pro M6', rarity: 5, image: 'assets/items/macbook.jpg' },
 
     // 4★ Epic & fun medium prizes
     { id: 'magnesium_b6', name: 'Магний Б6', rarity: 4, image: 'assets/items/magnesium_b6.jpg' },
-    { id: 'yandex_go', name: 'Сертификат Яндекс Go на 10 000 рублей', rarity: 4, image: 'assets/items/yandex_go.svg' },
-    { id: 'nerve_cells', name: 'Нервные клетки (1000 штук)', rarity: 4, image: 'assets/items/nerve_cells.svg' },
-    { id: 'ny_mood', name: 'Новогоднее настроение', rarity: 4, image: 'assets/items/ny_mood.svg' },
-    { id: 'primogems', name: '100 000 Примогемов', rarity: 4, image: 'assets/items/primogems.svg' },
-    { id: 'ps6', name: 'PlayStation 6', rarity: 4, image: 'assets/items/ps6.svg' },
-    { id: 'coffee', name: 'Кофемашина', rarity: 4, image: 'assets/items/coffee.svg' },
-    { id: 'spa', name: 'Сертификат в SPA', rarity: 4, image: 'assets/items/spa.svg' },
-    { id: 'sushi', name: 'Годовой запас суши', rarity: 4, image: 'assets/items/sushi.svg' },
-    { id: 'robot', name: 'Робот-пылесос', rarity: 4, image: 'assets/items/robot.svg' },
+    { id: 'yandex_go', name: 'Сертификат Яндекс Go на 10 000 рублей', rarity: 4, image: 'assets/items/yandex_go.jpg' },
+    { id: 'nerve_cells', name: 'Нервные клетки (1000 штук)', rarity: 4, image: 'assets/items/nerve_cells.jpg' },
+    { id: 'ny_mood', name: 'Новогоднее настроение', rarity: 4, image: 'assets/items/ny_mood.jpg' },
+    { id: 'primogems', name: '100 000 Примогемов', rarity: 4, image: 'assets/items/primogems.jpg' },
+    { id: 'ps6', name: 'PlayStation 6', rarity: 4, image: 'assets/items/ps6.jpg' },
+    { id: 'coffee', name: 'Кофемашина', rarity: 4, image: 'assets/items/coffee.jpg' },
+    { id: 'spa', name: 'Сертификат в SPA', rarity: 4, image: 'assets/items/spa.jpg' },
+    { id: 'sushi', name: 'Годовой запас суши', rarity: 4, image: 'assets/items/sushi.jpg' },
+    { id: 'robot', name: 'Робот-пылесос', rarity: 4, image: 'assets/items/robot.jpg' },
 
     // 3★ Rare & hilarious options
-    { id: 'crab_salad', name: 'Прошлогодний крабовый (с чипсами) салат', rarity: 3, image: 'assets/items/crab_salad.svg' },
-    { id: 'mentos_cherry', name: 'Жвачка Mentos вишнёвый', rarity: 3, image: 'assets/items/mentos_cherry.svg' },
-    { id: 'worn_socks', name: 'Один раз ношеные носки', rarity: 3, image: 'assets/items/worn_socks.svg' },
-    { id: 'free_delivery', name: 'Бесплатная доставка при заказе от 99 999 ₽', rarity: 3, image: 'assets/items/free_delivery.svg' },
-    { id: 'knee_crunch', name: 'Хруст коленок', rarity: 3, image: 'assets/items/knee_crunch.svg' },
-    { id: 'watermelon', name: 'Арбуз', rarity: 3, image: 'assets/items/watermelon.svg' },
-    { id: 'grandpa_kiss', name: 'Поцелуй с дедом', rarity: 3, image: 'assets/items/grandpa_kiss.svg' },
-    { id: 'liver_pancake', name: 'Печёночный оладушек', rarity: 3, image: 'assets/items/liver_pancake.svg' },
-    { id: 'shawarma', name: 'Огромная шаурма', rarity: 3, image: 'assets/items/shawarma.svg' },
-    { id: 'tangerines', name: 'Килограмм мандаринов', rarity: 3, image: 'assets/items/tangerines.svg' },
-    { id: 'buckwheat', name: 'Пачка гречки', rarity: 3, image: 'assets/items/buckwheat.svg' },
-    { id: 'slipper', name: 'Один левый тапок', rarity: 3, image: 'assets/items/slipper.svg' },
-    { id: 'bagofbags', name: 'Пакет с пакетами', rarity: 3, image: 'assets/items/bagofbags.svg' },
-    { id: 'emptybox', name: 'Пустая коробка от iPhone', rarity: 3, image: 'assets/items/emptybox.svg' },
-    { id: 'tram', name: 'Билет на трамвай', rarity: 3, image: 'assets/items/tram.svg' },
-    { id: 'bubblewrap', name: 'Рулон пупырки', rarity: 3, image: 'assets/items/bubblewrap.svg' },
-    { id: 'magnet', name: 'Магнитик на холодильник', rarity: 3, image: 'assets/items/magnet.svg' }
+    { id: 'crab_salad', name: 'Прошлогодний крабовый (с чипсами) салат', rarity: 3, image: 'assets/items/crab_salad.jpg' },
+    { id: 'mentos_cherry', name: 'Жвачка Mentos вишнёвый', rarity: 3, image: 'assets/items/mentos_cherry.jpg' },
+    { id: 'worn_socks', name: 'Один раз ношеные носки', rarity: 3, image: 'assets/items/worn_socks.jpg' },
+    { id: 'free_delivery', name: 'Бесплатная доставка при заказе от 99 999 ₽', rarity: 3, image: 'assets/items/free_delivery.jpg' },
+    { id: 'knee_crunch', name: 'Хруст коленок', rarity: 3, image: 'assets/items/knee_crunch.jpg' },
+    { id: 'watermelon', name: 'Арбуз', rarity: 3, image: 'assets/items/watermelon.jpg' },
+    { id: 'grandpa_kiss', name: 'Поцелуй с дедом', rarity: 3, image: 'assets/items/grandpa_kiss.jpg' },
+    { id: 'liver_pancake', name: 'Печёночный оладушек', rarity: 3, image: 'assets/items/liver_pancake.jpg' },
+    { id: 'shawarma', name: 'Огромная шаурма', rarity: 3, image: 'assets/items/shawarma.jpg' },
+    { id: 'tangerines', name: 'Килограмм мандаринов', rarity: 3, image: 'assets/items/tangerines.jpg' },
+    { id: 'buckwheat', name: 'Пачка гречки', rarity: 3, image: 'assets/items/buckwheat.jpg' },
+    { id: 'slipper', name: 'Один левый тапок', rarity: 3, image: 'assets/items/slipper.jpg' },
+    { id: 'bagofbags', name: 'Пакет с пакетами', rarity: 3, image: 'assets/items/bagofbags.jpg' },
+    { id: 'emptybox', name: 'Пустая коробка от iPhone', rarity: 3, image: 'assets/items/emptybox.jpg' },
+    { id: 'tram', name: 'Билет на трамвай', rarity: 3, image: 'assets/items/tram.jpg' },
+    { id: 'bubblewrap', name: 'Рулон пупырки', rarity: 3, image: 'assets/items/bubblewrap.jpg' },
+    { id: 'magnet', name: 'Магнитик на холодильник', rarity: 3, image: 'assets/items/magnet.jpg' }
   ];
 
   const ALL_ITEMS = [
@@ -145,6 +145,9 @@
 
   const state = loadState();
   let isSpinning = false;
+  let isClaiming = false;
+  let pendingSlotIndex = -1;
+  let activeRevealPrize = null;
   let activeIdleAnim = null;
 
   /* =========================================================
@@ -319,6 +322,23 @@
       const now = this.ctx.currentTime;
       this.tone(1174.66, now, 0.22, 'sine', 0.045);
       this.tone(1567.98, now + 0.08, 0.28, 'sine', 0.045);
+    }
+
+    playClaimFly() {
+      this.unlock();
+      if (!this.ctx || !state.soundEnabled) return;
+      const now = this.ctx.currentTime;
+      this.tone(587.33, now, 0.22, 'sine', 0.07, 1174.66);
+      this.tone(880.0, now + 0.06, 0.26, 'triangle', 0.05, 1318.51);
+    }
+
+    playSlotLand(isFiveStar) {
+      if (!this.ctx || !state.soundEnabled) return;
+      const now = this.ctx.currentTime;
+      const notes = isFiveStar ? [783.99, 1046.5, 1567.98] : [659.25, 880.0, 1318.51];
+      notes.forEach((f, idx) => {
+        this.tone(f, now + idx * 0.045, 0.42, 'sine', 0.085);
+      });
     }
   }
 
@@ -513,7 +533,7 @@
   /* =========================================================
      6. ROULETTE RENDERING & SPIN ENGINE
      ========================================================= */
-  const CARD_WIDTH = 116;
+  const CARD_WIDTH = 132;
   const CARD_GAP = 10;
   const CARD_STEP = CARD_WIDTH + CARD_GAP;
 
@@ -526,10 +546,12 @@
       ? `<img class="r-card-thumb" src="${item.image}" alt="" draggable="false" />`
       : `<span class="r-card-emoji" aria-hidden="true">${item.emoji}</span>`;
 
+    const lenClass = item.name.length > 35 ? ' is-xlong' : item.name.length > 24 ? ' is-long' : '';
+
     card.innerHTML = `
       <div class="r-card-stars">${stars}</div>
       <div class="r-card-visual">${visualHTML}</div>
-      <div class="r-card-name">${item.name}</div>
+      <div class="r-card-name${lenClass}">${item.name}</div>
     `;
     return card;
   }
@@ -688,10 +710,10 @@
 
     const viewportCenter = els.rouletteViewport.clientWidth / 2;
     const startOffset = 0;
-    // Land near the left inner edge of the winning card (18..32px past the border from WIN-1)
+    // Land near the left inner edge of the winning card (20..34px past the border from WIN-1)
     // so the pointer crawls agonizingly over WIN-1 (e.g. "Porsche 911" / "Один левый тапок")
     // and barely slips across the border at the very last moment!
-    const edgeOffset = -(26 + Math.random() * 14);
+    const edgeOffset = -(32 + Math.random() * 14);
     const targetOffset = winIndex * CARD_STEP + CARD_WIDTH / 2 - viewportCenter + edgeOffset;
 
     const DURATION = 5800;
@@ -741,9 +763,11 @@
           : '★★★★ ЗВЁЗДНЫЙ ОТКЛИК!';
         sfx.playLock(winnerPrize.rarity === 5);
 
-        // Record spin immediately so refresh mid-cutscene still preserves state
+        // Record spin immediately so refresh mid-cutscene still preserves state,
+        // while keeping the target slot empty until the flying-gift animation lands!
         state.usedSpins += 1;
         state.wonIds.push(winnerPrize.id);
+        pendingSlotIndex = state.wonIds.length - 1;
         saveState();
         updateStaticUI();
 
@@ -1481,10 +1505,11 @@
   }
 
   function showRevealModal(prize, playSound = true) {
+    activeRevealPrize = prize;
     const isFiveStar = prize.rarity === 5;
     const isFreshDrop = isSpinning;
 
-    els.revealModal.classList.remove('hidden', 'theme-4', 'theme-5', 'play-entrance', 'instant-view');
+    els.revealModal.classList.remove('hidden', 'reveal-closing', 'theme-4', 'theme-5', 'play-entrance', 'instant-view');
     void els.revealModal.offsetWidth;
     els.revealModal.classList.add(
       isFiveStar ? 'theme-5' : 'theme-4',
@@ -1521,21 +1546,186 @@
     }
   }
 
-  function closeRevealModal() {
-    sfx.playClick();
-    els.revealModal.classList.add('hidden');
+  function animateGiftFlightToSlot(prize, slotIdx, onLanded) {
+    const startRect = els.revealImg.getBoundingClientRect();
+    const targetSlot = els.giftsTray.querySelector(`.gift-slot[data-slot="${slotIdx}"]`);
+    if (!targetSlot || startRect.width === 0) {
+      onLanded(null);
+      return;
+    }
+
+    const slotRect = targetSlot.getBoundingClientRect();
+    const endSize = Math.min(44, slotRect.height - 14);
+    const endX = slotRect.left + 8 + endSize / 2;
+    const endY = slotRect.top + slotRect.height / 2;
+    const startX = startRect.left + startRect.width / 2;
+    const startY = startRect.top + startRect.height / 2;
+
+    // Graceful parabolic arc curving slightly opposite to destination before swooping down
+    const ctrlX = (startX + endX) / 2 + (endX < startX ? -48 : 48);
+    const ctrlY = Math.min(startY, endY) - 42;
+
+    // Create flying glowing gift element
+    const flyer = document.createElement('div');
+    flyer.className = `flying-gift rarity-${prize.rarity}`;
+    flyer.style.left = `${startRect.left}px`;
+    flyer.style.top = `${startRect.top}px`;
+    flyer.style.width = `${startRect.width}px`;
+    flyer.style.height = `${startRect.height}px`;
+    flyer.innerHTML = `<img src="${prize.image}" alt="" />`;
+    document.body.appendChild(flyer);
+
+    // Sparkle trail canvas overlay
+    const trailCanvas = document.createElement('canvas');
+    trailCanvas.className = 'fly-trail-canvas';
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    trailCanvas.width = vw * dpr;
+    trailCanvas.height = vh * dpr;
+    const tctx = trailCanvas.getContext('2d');
+    tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    document.body.appendChild(trailCanvas);
+
+    const isFiveStar = prize.rarity === 5;
+    const starSp = createStarSprite(34, isFiveStar ? '#ffe385' : '#e4b8ff');
+    const sparks = [];
+
+    sfx.playClaimFly();
+
+    // Fade out reveal modal smoothly while the gift detaches & flies down
+    els.revealModal.classList.add('reveal-closing');
     if (revealAnimId) {
       cancelAnimationFrame(revealAnimId);
       revealAnimId = null;
     }
 
-    if (isSpinning) {
-      isSpinning = false;
-      els.bannerCard.classList.remove('spinning');
-      els.rouletteFrame.classList.remove('lock-4', 'lock-5');
-      els.spinBtn.classList.remove('is-spinning');
-      updateStaticUI();
-      renderIdleReel();
+    const FLY_MS = 680;
+    const startTime = performance.now();
+
+    function step(now) {
+      const t = Math.min(1, (now - startTime) / FLY_MS);
+      // Smooth cubic ease-in-out
+      const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      const inv = 1 - e;
+
+      const cx = inv * inv * startX + 2 * inv * e * ctrlX + e * e * endX;
+      const cy = inv * inv * startY + 2 * inv * e * ctrlY + e * e * endY;
+      const curW = lerp(startRect.width, endSize, e);
+      const curH = lerp(startRect.height, endSize, e);
+      const rot = Math.sin(e * Math.PI) * (endX < startX ? -14 : 14);
+      const br = lerp(24, 9, e);
+
+      flyer.style.left = `${cx - curW / 2}px`;
+      flyer.style.top = `${cy - curH / 2}px`;
+      flyer.style.width = `${curW}px`;
+      flyer.style.height = `${curH}px`;
+      flyer.style.borderRadius = `${br}px`;
+      flyer.style.transform = `rotate(${rot.toFixed(1)}deg)`;
+
+      // Spawn sparkles along the flight arc
+      if (t < 0.94) {
+        for (let k = 0; k < 2; k++) {
+          sparks.push({
+            x: cx + (Math.random() - 0.5) * curW * 0.45,
+            y: cy + (Math.random() - 0.5) * curH * 0.45,
+            vx: (Math.random() - 0.5) * 1.4,
+            vy: (Math.random() - 0.5) * 1.4 - 0.4,
+            life: 1,
+            size: Math.random() * 14 + 8
+          });
+        }
+      }
+
+      tctx.clearRect(0, 0, vw, vh);
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.life -= 0.045;
+        if (sp.life <= 0) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        tctx.globalAlpha = sp.life;
+        const sz = sp.size * sp.life;
+        tctx.drawImage(starSp, sp.x - sz / 2, sp.y - sz / 2, sz, sz);
+      }
+      tctx.globalAlpha = 1;
+
+      if (t < 1) {
+        requestAnimationFrame(step);
+      } else {
+        flyer.remove();
+        sfx.playSlotLand(isFiveStar);
+        onLanded(targetSlot);
+
+        // Let remaining trail sparkles fade out cleanly
+        function fadeSparks() {
+          tctx.clearRect(0, 0, vw, vh);
+          for (let i = sparks.length - 1; i >= 0; i--) {
+            const sp = sparks[i];
+            sp.x += sp.vx;
+            sp.y += sp.vy;
+            sp.life -= 0.06;
+            if (sp.life <= 0) {
+              sparks.splice(i, 1);
+              continue;
+            }
+            tctx.globalAlpha = sp.life;
+            const sz = sp.size * sp.life;
+            tctx.drawImage(starSp, sp.x - sz / 2, sp.y - sz / 2, sz, sz);
+          }
+          if (sparks.length > 0) {
+            requestAnimationFrame(fadeSparks);
+          } else {
+            trailCanvas.remove();
+          }
+        }
+        requestAnimationFrame(fadeSparks);
+      }
+    }
+
+    requestAnimationFrame(step);
+  }
+
+  function closeRevealModal() {
+    if (isClaiming) return;
+
+    if (isSpinning && pendingSlotIndex >= 0 && activeRevealPrize) {
+      isClaiming = true;
+      const prizeToFly = activeRevealPrize;
+      const slotIdx = pendingSlotIndex;
+
+      animateGiftFlightToSlot(prizeToFly, slotIdx, (landedSlotEl) => {
+        els.revealModal.classList.add('hidden');
+        els.revealModal.classList.remove('reveal-closing');
+
+        pendingSlotIndex = -1;
+        isSpinning = false;
+        isClaiming = false;
+        els.bannerCard.classList.remove('spinning');
+        els.rouletteFrame.classList.remove('lock-4', 'lock-5', 'suspense-pulse');
+        els.spinBtn.classList.remove('is-spinning');
+        updateStaticUI();
+        renderIdleReel();
+
+        if (landedSlotEl) {
+          landedSlotEl.classList.remove('slot-just-landed');
+          void landedSlotEl.offsetWidth;
+          landedSlotEl.classList.add('slot-just-landed');
+          setTimeout(() => landedSlotEl.classList.remove('slot-just-landed'), 720);
+        }
+      });
+      return;
+    }
+
+    sfx.playClick();
+    els.revealModal.classList.add('hidden');
+    els.revealModal.classList.remove('reveal-closing');
+    if (revealAnimId) {
+      cancelAnimationFrame(revealAnimId);
+      revealAnimId = null;
     }
   }
 
@@ -1585,7 +1775,7 @@
     const roman = ['I', 'II', 'III'];
 
     slots.forEach((slotEl, idx) => {
-      const wonId = state.wonIds[idx];
+      const wonId = idx === pendingSlotIndex ? null : state.wonIds[idx];
       if (wonId && PRIZES[wonId]) {
         const p = PRIZES[wonId];
         slotEl.disabled = false;
