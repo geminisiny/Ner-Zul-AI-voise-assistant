@@ -165,85 +165,88 @@
       this.reverbIn = null;
       this.isPlaying = false;
       this.timerId = null;
-      this.stepIndex = 0;
-      this.nextNoteTime = 0;
-      this.variation = 0; // Alternates gentle celesta & higher music-box sparkle chorus
+      this.eventIndex = 0;
+      this.nextEventTime = 0;
+      this.loopCount = 0;
 
-      // Exact C-major frequencies
+      // Extended chromatic pitch table (for lush maj9, m9, Fm6 borrowed nostalgia chords!)
       this.N = {
-        C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94,
-        C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
-        C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00, B5: 987.77,
-        C6: 1046.50, D6: 1174.66, E6: 1318.51, F6: 1396.91, G6: 1567.98, A6: 1760.00
+        C2: 65.41, D2: 73.42, E2: 82.41, F2: 87.31, G2: 98.00, A2: 110.00, B2: 123.47,
+        C3: 130.81, D3: 146.83, Eb3: 155.56, E3: 164.81, F3: 174.61, Fs3: 185.00, G3: 196.00, Ab3: 207.65, A3: 220.00, Bb3: 233.08, B3: 246.94,
+        C4: 261.63, D4: 293.66, Eb4: 311.13, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.00, Ab4: 415.30, A4: 440.00, Bb4: 466.16, B4: 493.88,
+        C5: 523.25, D5: 587.33, Eb5: 622.25, E5: 659.25, F5: 698.46, Fs5: 739.99, G5: 783.99, Ab5: 830.61, A5: 880.00, Bb5: 932.33, B5: 987.77,
+        C6: 1046.50, D6: 1174.66, E6: 1318.51, F6: 1396.91, G6: 1567.98, A6: 1760.00, B6: 1975.53
       };
 
-      // Step = 1 eighth note (dreamy Dragonspine tempo ~82 BPM -> 0.365s per eighth)
-      this.STEP_SEC = 0.365;
+      // Lyrical Yu-Peng Chen / Dragonspine reharmonization of "В лесу родилась ёлочка"!
+      // Each event has organic duration `d` (in beats, with natural rubato!),
+      // optional melody note `m`, grace note `gr`, expressive velocity `v`,
+      // flowing harp arpeggio `harp`, warm chamber strings `pad`, and delicate flute/violin counter-note `cnt`.
+      this.BEAT = 0.56; // Tender lyrical ballad tempo (~107 eighth-feel / breathing rubato)
+      this.events = [
+        // ---- Tender snowy intro harp ripple (4 beats) ----
+        { d: 1.0, harp: ['C3', 'G3', 'D4', 'E4'], pad: ['C3', 'G3', 'B3', 'E4'], cnt: 'E5' },
+        { d: 1.0, harp: ['B4', 'G4', 'E4'], m: null },
+        { d: 1.0, harp: ['F3', 'C4', 'G4', 'A4'], pad: ['F3', 'C4', 'E4', 'A4'], cnt: 'D5' },
+        { d: 1.0, harp: ['G3', 'D4', 'A4', 'B4'], pad: ['G3', 'D4', 'F4', 'B4'] },
 
-      // Full verse of "В лесу родилась ёлочка" (48 eighth-note steps: A - B - C - D - C - D)
-      // Each step: { m: melody note or null, h: harp arpeggio note or null, pad: chord array or null }
-      this.score = [
-        // 1. В ле-су ро-ди-лась ё-лоч-ка (G4 E5 E5 D5 | E5 C5 G4 G4)
-        { m: 'G4', h: 'C4', pad: ['C3', 'G3', 'B3', 'E4'] },
-        { m: 'E5', h: 'G4' },
-        { m: 'E5', h: 'B4' },
-        { m: 'D5', h: 'G4' },
-        { m: 'E5', h: 'C4', pad: ['A3', 'E4', 'G4', 'B4'] },
-        { m: 'C5', h: 'E4' },
-        { m: 'G4', h: 'G4' },
-        { m: 'G4', h: 'C5' },
+        // ---- Phrase 1: «В лесу родилась ёлочка» (Cmaj9 -> G/B -> Am9 -> Em7) ----
+        // Lyrical rubato: soft pickup, blooming into E5 with a gentle grace note D5->E5
+        { d: 0.72, m: 'G4', v: 0.68, harp: ['C3', 'G3', 'D4'], pad: ['C3', 'G3', 'B3', 'E4'] },
+        { d: 0.92, m: 'E5', gr: 'D5', v: 0.95, harp: ['E4', 'B4', 'D5'] },
+        { d: 0.70, m: 'E5', v: 0.78 },
+        { d: 0.78, m: 'D5', v: 0.84, harp: ['B2', 'G3', 'D4', 'G4'], pad: ['B2', 'G3', 'D4', 'F4'] },
+        { d: 0.84, m: 'E5', v: 0.92, harp: ['A2', 'E3', 'B3', 'E4'], pad: ['A2', 'E3', 'G3', 'B3', 'C4'] },
+        { d: 0.96, m: 'C5', gr: 'D5', v: 0.86, cnt: 'E5' },
+        { d: 0.78, m: 'G4', v: 0.70, harp: ['E3', 'B3', 'D4', 'G4'], pad: ['E3', 'B3', 'D4', 'G4'] },
+        { d: 1.38, m: 'G4', v: 0.64, harp: ['B4', 'E5', 'D5'], cnt: 'B4' }, // lyrical breath & high answer
 
-        // 2. В ле-су о-на рос-ла (G4 E5 E5 F5 | D5 G5---)
-        { m: 'G4', h: 'C4', pad: ['C3', 'G3', 'D4', 'E4'] },
-        { m: 'E5', h: 'G4' },
-        { m: 'E5', h: 'C5' },
-        { m: 'F5', h: 'A4' },
-        { m: 'D5', h: 'G3', pad: ['G3', 'D4', 'A4', 'B4'] },
-        { m: 'G5', h: 'D4' },
-        { m: null, h: 'G4' },
-        { m: null, h: 'B4' },
+        // ---- Phrase 2: «В лесу она росла» (Fmaj7 -> C/E -> Dm9 -> G13sus4 -> G7) ----
+        { d: 0.72, m: 'G4', v: 0.70, harp: ['F2', 'C3', 'G3', 'A3'], pad: ['F3', 'C4', 'E4', 'A4'] },
+        { d: 0.92, m: 'E5', gr: 'D5', v: 0.96, harp: ['E4', 'A4', 'C5'] },
+        { d: 0.72, m: 'E5', v: 0.82, harp: ['E3', 'C4', 'G4'], pad: ['E3', 'G3', 'C4', 'E4'] },
+        { d: 0.84, m: 'F5', v: 0.94, harp: ['D3', 'A3', 'E4', 'F4'], pad: ['D3', 'A3', 'C4', 'F4'] },
+        { d: 0.88, m: 'D5', gr: 'E5', v: 0.86, harp: ['G2', 'D3', 'A3', 'C4'], pad: ['G2', 'D3', 'F3', 'A3', 'C4'] },
+        { d: 1.72, m: 'G5', gr: 'F5', v: 1.00, harp: ['G3', 'D4', 'B4', 'D5', 'F5'], pad: ['G3', 'D4', 'F4', 'B4'], cnt: 'B4' },
+        { d: 0.68, harp: ['D5', 'B4', 'G4'] }, // tender harp sigh before chorus
 
-        // 3. Зи-мой и ле-том строй-на-я (G5 A5 A5 F5 | F5 E5 D5 C5)
-        { m: 'G5', h: 'F3', pad: ['F3', 'C4', 'E4', 'A4'] },
-        { m: 'A5', h: 'C4' },
-        { m: 'A5', h: 'F4' },
-        { m: 'F5', h: 'A4' },
-        { m: 'F5', h: 'D3', pad: ['D3', 'A3', 'C4', 'F4'] },
-        { m: 'E5', h: 'G3', pad: ['G3', 'D4', 'F4', 'B4'] },
-        { m: 'D5', h: 'D4' },
-        { m: 'C5', h: 'G4' },
+        // ---- Phrase 3: «Зимой и летом стройная» (Fmaj9 -> G/F -> Em7 -> Am9) ----
+        { d: 0.74, m: 'G5', v: 0.86, harp: ['F2', 'C3', 'G3', 'A3'], pad: ['F3', 'C4', 'E4', 'A4'] },
+        { d: 0.98, m: 'A5', gr: 'G5', v: 1.00, harp: ['C4', 'E4', 'G4', 'C5'], cnt: 'C5' },
+        { d: 0.72, m: 'A5', v: 0.84 },
+        { d: 0.86, m: 'F5', v: 0.90, harp: ['D3', 'A3', 'E4', 'A4'], pad: ['D3', 'A3', 'C4', 'F4'] },
+        { d: 0.76, m: 'F5', v: 0.82 },
+        { d: 0.86, m: 'E5', gr: 'F5', v: 0.90, harp: ['E3', 'B3', 'D4', 'G4'], pad: ['E3', 'B3', 'D4', 'G4'] },
+        { d: 0.84, m: 'D5', v: 0.80, harp: ['G3', 'B3', 'F4'] },
+        { d: 1.24, m: 'C5', v: 0.84, harp: ['A2', 'E3', 'B3', 'E4', 'G4'], pad: ['A2', 'E3', 'G3', 'B3', 'C4'], cnt: 'G4' },
 
-        // 4. Зе-лё-на-я бы-ла (G4 E5 E5 D5 | E5 C5---)
-        { m: 'G4', h: 'C3', pad: ['C3', 'G3', 'B3', 'E4'] },
-        { m: 'E5', h: 'G3' },
-        { m: 'E5', h: 'D4' },
-        { m: 'D5', h: 'G4' },
-        { m: 'E5', h: 'G3', pad: ['G3', 'D4', 'F4', 'B4'] },
-        { m: 'C5', h: 'C4', pad: ['C3', 'G3', 'D4', 'E4'] },
-        { m: null, h: 'G4' },
-        { m: null, h: 'D5' },
+        // ---- Phrase 4: «Зелёная была» (Dm9 -> Fm6 nostalgic winter color -> Cmaj9!) ----
+        { d: 0.72, m: 'G4', v: 0.68, harp: ['D3', 'A3', 'E4'], pad: ['D3', 'A3', 'C4', 'F4'] },
+        { d: 0.90, m: 'E5', gr: 'D5', v: 0.90, harp: ['F4', 'A4', 'C5'] },
+        { d: 0.72, m: 'E5', v: 0.78 },
+        { d: 0.86, m: 'D5', v: 0.82, harp: ['F2', 'C3', 'Ab3', 'D4'], pad: ['F3', 'Ab3', 'C4', 'D4'] }, // Fm6 wistful glow!
+        { d: 0.92, m: 'E5', v: 0.84, harp: ['G2', 'D3', 'G3', 'B3'], pad: ['G3', 'D4', 'F4', 'B4'] },
+        { d: 1.95, m: 'C5', gr: 'B4', v: 0.88, harp: ['C3', 'G3', 'D4', 'E4', 'G4', 'B4'], pad: ['C3', 'G3', 'B3', 'D4', 'E4'], cnt: 'E5' },
+        { d: 0.85, harp: ['C5', 'G4', 'D5', 'E5'] },
 
-        // 5. Repeat: Зи-мой и ле-том строй-на-я (ethereal Dragonspine celesta echo!)
-        { m: 'G5', h: 'F3', pad: ['F3', 'C4', 'E4', 'A4'] },
-        { m: 'A5', h: 'C4' },
-        { m: 'A5', h: 'A4' },
-        { m: 'F5', h: 'C5' },
-        { m: 'F5', h: 'D3', pad: ['D3', 'A3', 'E4', 'F4'] },
-        { m: 'E5', h: 'G3', pad: ['G3', 'D4', 'F4', 'A4'] },
-        { m: 'D5', h: 'B4' },
-        { m: 'C5', h: 'G4' },
+        // ---- Phrase 5 (Repeat Chorus, higher ethereal Dragonspine celesta shimmer!) ----
+        { d: 0.74, m: 'G5', v: 0.82, hi: true, harp: ['F2', 'C3', 'G3', 'A3'], pad: ['F3', 'C4', 'E4', 'A4'] },
+        { d: 1.02, m: 'A5', gr: 'G5', v: 0.96, hi: true, harp: ['C4', 'E4', 'A4', 'C5'], cnt: 'E5' },
+        { d: 0.74, m: 'A5', v: 0.80, hi: true },
+        { d: 0.88, m: 'F5', v: 0.86, hi: true, harp: ['D3', 'A3', 'E4', 'F4'], pad: ['D3', 'A3', 'C4', 'F4'] },
+        { d: 0.76, m: 'F5', v: 0.78, hi: true },
+        { d: 0.88, m: 'E5', gr: 'F5', v: 0.88, hi: true, harp: ['E3', 'B3', 'D4', 'G4'], pad: ['E3', 'B3', 'D4', 'G4'] },
+        { d: 0.86, m: 'D5', v: 0.76, hi: true, harp: ['G3', 'B3', 'D4', 'F4'] },
+        { d: 1.28, m: 'C5', v: 0.80, hi: true, harp: ['A2', 'E3', 'B3', 'C4', 'E4'], pad: ['A2', 'E3', 'G3', 'B3', 'C4'], cnt: 'A4' },
 
-        // 6. Repeat: Зе-лё-на-я бы-ла + dreamy snowy breathing bar
-        { m: 'G4', h: 'A3', pad: ['A3', 'E4', 'G4', 'B4'] },
-        { m: 'E5', h: 'E4' },
-        { m: 'E5', h: 'G4' },
-        { m: 'D5', h: 'B4' },
-        { m: 'E5', h: 'G3', pad: ['G3', 'D4', 'F4', 'B4'] },
-        { m: 'C5', h: 'C4', pad: ['C3', 'G3', 'D4', 'E4'] },
-        { m: null, h: 'G4' },
-        { m: null, h: 'E5' },
-        { m: null, h: 'G5' },
-        { m: null, h: null }
+        // ---- Phrase 6 (Final «Зелёная была» with slow ritardando & starry fade) ----
+        { d: 0.76, m: 'G4', v: 0.66, hi: true, harp: ['F2', 'C3', 'G3', 'A3'], pad: ['F3', 'C4', 'E4', 'A4'] },
+        { d: 0.96, m: 'E5', gr: 'D5', v: 0.86, hi: true, harp: ['E4', 'A4', 'C5'] },
+        { d: 0.78, m: 'E5', v: 0.74, hi: true },
+        { d: 0.94, m: 'D5', v: 0.76, hi: true, harp: ['F2', 'C3', 'Ab3', 'D4'], pad: ['F3', 'Ab3', 'C4', 'D4'] },
+        { d: 1.06, m: 'E5', v: 0.78, hi: true, harp: ['G2', 'D3', 'A3', 'B3'], pad: ['G3', 'D4', 'F4', 'B4'] },
+        { d: 2.35, m: 'C5', gr: 'D5', v: 0.84, hi: true, harp: ['C3', 'G3', 'D4', 'E4', 'G4', 'B4', 'D5'], pad: ['C3', 'G3', 'B3', 'D4', 'E4'], cnt: 'G5' },
+        { d: 1.40, harp: ['E5', 'D5', 'B4', 'G4'] }
       ];
     }
 
@@ -253,31 +256,38 @@
       if (!AudioCtx) return false;
       this.ctx = new AudioCtx();
 
-      // Master soft background volume (quiet & cozy!)
+      // Master warm background volume
       this.master = this.ctx.createGain();
       this.master.gain.setValueAtTime(0.0001, this.ctx.currentTime);
       this.master.connect(this.ctx.destination);
 
-      // Gentle Dragonspine echo/reverb feedback loop (low-CPU, dreamy winter atmosphere)
-      const delay = this.ctx.createDelay(1.0);
-      delay.delayTime.value = 0.36;
-      const fb = this.ctx.createGain();
-      fb.gain.value = 0.34;
-      const damp = this.ctx.createBiquadFilter();
-      damp.type = 'lowpass';
-      damp.frequency.value = 1750;
-      const wet = this.ctx.createGain();
-      wet.gain.value = 0.42;
-
+      // Dual-tap snowy concert-hall echo (prime ratios 0.31s & 0.47s -> lush Genshin ambience!)
       this.reverbIn = this.ctx.createGain();
       this.reverbIn.gain.value = 1.0;
       this.reverbIn.connect(this.master);
-      this.reverbIn.connect(delay);
-      delay.connect(damp);
-      damp.connect(fb);
-      fb.connect(delay);
-      damp.connect(wet);
-      wet.connect(this.master);
+
+      const taps = [
+        { time: 0.31, fb: 0.32, wet: 0.34, lp: 1650 },
+        { time: 0.47, fb: 0.28, wet: 0.28, lp: 1300 }
+      ];
+      taps.forEach((cfg) => {
+        const d = this.ctx.createDelay(1.0);
+        d.delayTime.value = cfg.time;
+        const f = this.ctx.createBiquadFilter();
+        f.type = 'lowpass';
+        f.frequency.value = cfg.lp;
+        const fb = this.ctx.createGain();
+        fb.gain.value = cfg.fb;
+        const w = this.ctx.createGain();
+        w.gain.value = cfg.wet;
+
+        this.reverbIn.connect(d);
+        d.connect(f);
+        f.connect(fb);
+        fb.connect(d);
+        f.connect(w);
+        w.connect(this.master);
+      });
       return true;
     }
 
@@ -288,14 +298,13 @@
         this.ctx.resume().catch(() => {});
       }
       const now = this.ctx.currentTime;
-      // Smooth cozy fade-in to quiet ambient level
       this.master.gain.cancelScheduledValues(now);
-      this.master.gain.setTargetAtTime(0.24, now, 0.55);
+      this.master.gain.setTargetAtTime(0.25, now, 0.7);
 
       if (this.isPlaying) return;
       this.isPlaying = true;
-      this.nextNoteTime = now + 0.08;
-      this.timerId = setInterval(() => this.scheduler(), 90);
+      this.nextEventTime = now + 0.1;
+      this.timerId = setInterval(() => this.scheduler(), 80);
     }
 
     setEnabled(enabled) {
@@ -304,7 +313,7 @@
       } else if (this.ctx && this.master) {
         const now = this.ctx.currentTime;
         this.master.gain.cancelScheduledValues(now);
-        this.master.gain.setTargetAtTime(0.0001, now, 0.18);
+        this.master.gain.setTargetAtTime(0.0001, now, 0.2);
       }
     }
 
@@ -312,109 +321,176 @@
       if (!this.ctx || !this.master || !state.soundEnabled) return;
       const now = this.ctx.currentTime;
       this.master.gain.cancelScheduledValues(now);
-      this.master.gain.setTargetAtTime(isDucked ? 0.11 : 0.24, now, 0.28);
+      this.master.gain.setTargetAtTime(isDucked ? 0.11 : 0.25, now, 0.3);
     }
 
-    playCelesta(freq, t, dur, gainPeak) {
-      // Crystal bell-like Genshin celesta (pure fundamental + airy 3rd harmonic sparkle)
+    playFeltPianoCelesta(freq, t, dur, velocity = 0.85, sparkle = false) {
+      // Warm felt-piano fundamental + soft low-passed 2nd harmonic (lyrical, never harsh!)
+      const peak = 0.135 * velocity;
       const osc1 = this.ctx.createOscillator();
-      const g1 = this.ctx.createGain();
-      osc1.type = 'sine';
-      osc1.frequency.setValueAtTime(freq, t);
-      g1.gain.setValueAtTime(0.0001, t);
-      g1.gain.exponentialRampToValueAtTime(gainPeak, t + 0.014);
-      g1.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      osc1.connect(g1);
-      g1.connect(this.reverbIn);
-      osc1.start(t);
-      osc1.stop(t + dur + 0.04);
-
-      // Glassy overtone bell shimmer
       const osc2 = this.ctx.createOscillator();
-      const g2 = this.ctx.createGain();
-      osc2.type = 'triangle';
-      osc2.frequency.setValueAtTime(freq * 2, t);
-      g2.gain.setValueAtTime(0.0001, t);
-      g2.gain.exponentialRampToValueAtTime(gainPeak * 0.22, t + 0.01);
-      g2.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.42);
-      osc2.connect(g2);
-      g2.connect(this.reverbIn);
-      osc2.start(t);
-      osc2.stop(t + dur * 0.46);
-    }
-
-    playHarp(freq, t) {
-      const osc = this.ctx.createOscillator();
       const filter = this.ctx.createBiquadFilter();
       const g = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, t);
+
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, t);
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(freq * 2, t);
+
+      const g2 = this.ctx.createGain();
+      g2.gain.value = sparkle ? 0.22 : 0.13;
+
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(1600, t);
-      filter.frequency.exponentialRampToValueAtTime(480, t + 1.1);
+      filter.frequency.setValueAtTime(1400 + velocity * 1400, t);
+      filter.frequency.exponentialRampToValueAtTime(520, t + dur);
+
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.068, t + 0.018);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.25);
-      osc.connect(filter);
+      g.gain.exponentialRampToValueAtTime(peak, t + 0.022);
+      g.gain.exponentialRampToValueAtTime(peak * 0.45, t + dur * 0.35);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      osc1.connect(filter);
+      osc2.connect(g2);
+      g2.connect(filter);
       filter.connect(g);
       g.connect(this.reverbIn);
-      osc.start(t);
-      osc.stop(t + 1.3);
+
+      osc1.start(t);
+      osc2.start(t);
+      osc1.stop(t + dur + 0.05);
+      osc2.stop(t + dur + 0.05);
+
+      // Subtle crystalline celesta bell halo on lyrical high phrases
+      if (sparkle) {
+        const bell = this.ctx.createOscillator();
+        const bg = this.ctx.createGain();
+        bell.type = 'sine';
+        bell.frequency.setValueAtTime(freq * 2, t + 0.015);
+        bg.gain.setValueAtTime(0.0001, t + 0.015);
+        bg.gain.exponentialRampToValueAtTime(peak * 0.26, t + 0.03);
+        bg.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.85);
+        bell.connect(bg);
+        bg.connect(this.reverbIn);
+        bell.start(t + 0.015);
+        bell.stop(t + dur * 0.9);
+      }
     }
 
-    playStringsPad(notes, t, dur) {
-      notes.forEach((n) => {
+    playHarpCascade(notes, t) {
+      notes.forEach((n, idx) => {
         const freq = this.N[n];
         if (!freq) return;
+        const nt = t + idx * 0.085; // graceful rolled concert harp strum!
         const osc = this.ctx.createOscillator();
         const filter = this.ctx.createBiquadFilter();
         const g = this.ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, t);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, nt);
         filter.type = 'lowpass';
-        filter.frequency.value = 900;
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(0.036, t + 0.48);
-        g.gain.linearRampToValueAtTime(0.024, t + dur - 0.35);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.25);
+        filter.frequency.setValueAtTime(1450, nt);
+        filter.frequency.exponentialRampToValueAtTime(420, nt + 1.5);
+        g.gain.setValueAtTime(0.0001, nt);
+        g.gain.exponentialRampToValueAtTime(0.048, nt + 0.018);
+        g.gain.exponentialRampToValueAtTime(0.0001, nt + 1.65);
         osc.connect(filter);
         filter.connect(g);
         g.connect(this.reverbIn);
-        osc.start(t);
-        osc.stop(t + dur + 0.3);
+        osc.start(nt);
+        osc.stop(nt + 1.7);
       });
+    }
+
+    playChamberStrings(notes, t, dur) {
+      notes.forEach((n) => {
+        const freq = this.N[n];
+        if (!freq) return;
+        // Gently detuned dual warm sine/triangle chamber pad
+        [-1.8, 1.8].forEach((cents, idx) => {
+          const osc = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const g = this.ctx.createGain();
+          osc.type = idx === 0 ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(freq, t);
+          osc.detune.setValueAtTime(cents, t);
+          filter.type = 'lowpass';
+          filter.frequency.value = 680;
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(idx === 0 ? 0.026 : 0.012, t + 0.72);
+          g.gain.linearRampToValueAtTime(idx === 0 ? 0.018 : 0.008, t + Math.max(0.9, dur - 0.5));
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.4);
+          osc.connect(filter);
+          filter.connect(g);
+          g.connect(this.reverbIn);
+          osc.start(t);
+          osc.stop(t + dur + 0.45);
+        });
+      });
+    }
+
+    playCounterVoice(noteName, t, dur) {
+      // Soft breathy flute/violin lyrical echo voice
+      const freq = this.N[noteName];
+      if (!freq) return;
+      const osc = this.ctx.createOscillator();
+      const lfo = this.ctx.createOscillator();
+      const lfoGain = this.ctx.createGain();
+      const g = this.ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t + 0.14);
+      // Gentle expressive vibrato
+      lfo.frequency.value = 4.8;
+      lfoGain.gain.value = 2.6;
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+
+      g.gain.setValueAtTime(0.0001, t + 0.14);
+      g.gain.linearRampToValueAtTime(0.038, t + 0.48);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.65);
+
+      osc.connect(g);
+      g.connect(this.reverbIn);
+      lfo.start(t + 0.14);
+      osc.start(t + 0.14);
+      lfo.stop(t + dur + 0.7);
+      osc.stop(t + dur + 0.7);
     }
 
     scheduler() {
       if (!this.ctx || !state.soundEnabled || document.hidden) return;
-      if (this.nextNoteTime < this.ctx.currentTime - 0.5) {
-        this.nextNoteTime = this.ctx.currentTime + 0.08;
+      if (this.nextEventTime < this.ctx.currentTime - 0.5) {
+        this.nextEventTime = this.ctx.currentTime + 0.08;
       }
-      while (this.nextNoteTime < this.ctx.currentTime + 0.25) {
-        const step = this.score[this.stepIndex];
-        const t = this.nextNoteTime;
 
-        if (step.pad) {
-          this.playStringsPad(step.pad, t, this.STEP_SEC * 4.2);
+      while (this.nextEventTime < this.ctx.currentTime + 0.3) {
+        const ev = this.events[this.eventIndex];
+        const t = this.nextEventTime;
+        const durSec = ev.d * this.BEAT;
+
+        if (ev.pad) {
+          this.playChamberStrings(ev.pad, t, Math.max(2.1, durSec * 2.8));
         }
-        if (step.h && this.N[step.h]) {
-          this.playHarp(this.N[step.h], t);
+        if (ev.harp) {
+          this.playHarpCascade(ev.harp, t);
         }
-        if (step.m && this.N[step.m]) {
-          const baseFreq = this.N[step.m];
-          // On alternate loops or repeat chorus (step >= 32), add delicate high music-box sparkle!
-          const octMult = (this.variation % 2 === 1 && this.stepIndex >= 32) ? 2 : 1;
-          this.playCelesta(baseFreq * octMult, t, 1.45, octMult === 2 ? 0.085 : 0.13);
-          if (this.stepIndex >= 32 && octMult === 1) {
-            this.playCelesta(baseFreq * 2, t + 0.012, 0.9, 0.032);
+        if (ev.cnt) {
+          this.playCounterVoice(ev.cnt, t, Math.max(1.2, durSec * 1.4));
+        }
+        if (ev.m && this.N[ev.m]) {
+          const vel = ev.v || 0.8;
+          const isSparkle = Boolean(ev.hi) || (this.loopCount % 2 === 1);
+          // Delicate lyrical grace note (форшлаг) ~75ms before accented melody notes
+          if (ev.gr && this.N[ev.gr]) {
+            this.playFeltPianoCelesta(this.N[ev.gr], Math.max(this.ctx.currentTime, t - 0.078), 0.36, vel * 0.48, false);
           }
+          this.playFeltPianoCelesta(this.N[ev.m], t, Math.max(1.35, durSec * 1.9), vel, isSparkle);
         }
 
-        this.nextNoteTime += this.STEP_SEC;
-        this.stepIndex += 1;
-        if (this.stepIndex >= this.score.length) {
-          this.stepIndex = 0;
-          this.variation += 1;
+        this.nextEventTime += durSec;
+        this.eventIndex += 1;
+        if (this.eventIndex >= this.events.length) {
+          this.eventIndex = 0;
+          this.loopCount += 1;
         }
       }
     }
