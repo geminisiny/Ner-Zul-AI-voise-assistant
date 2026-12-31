@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="46%" r="65%">
+      <stop offset="0%" stop-color="#4d2682"/>
+      <stop offset="56%" stop-color="#1f1242"/>
+      <stop offset="100%" stop-color="#09071a"/>
+    </radialGradient>
+    <radialGradient id="aura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#b36bff" stop-opacity="0.55"/>
+      <stop offset="65%" stop-color="#b36bff" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#b36bff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="ds" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#04060e" flood-opacity="0.58"/>
+    </filter>
+    
+      <radialGradient id="gStone" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#6b728e"/><stop offset="100%" stop-color="#222638"/></radialGradient>
+    
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  
+  <circle cx="128" cy="128" r="108" fill="url(#aura)"/>
+  <circle cx="128" cy="128" r="98" fill="none" stroke="#ddb5ff" stroke-width="1.2" stroke-dasharray="6 9" opacity="0.35"/>
+  <circle cx="128" cy="128" r="112" fill="none" stroke="#ddb5ff" stroke-width="0.9" opacity="0.22"/>
+  <g fill="#f3e2ff" opacity="0.88">
+    <path d="M40,36 Q42,46 52,48 Q42,50 40,60 Q38,50 28,48 Q38,46 40,36Z"/>
+    <path d="M214,42 Q215.5,49 223,51 Q215.5,53 214,60 Q212.5,53 205,51 Q212.5,49 214,42Z" opacity="0.78"/>
+    <path d="M46,204 Q47.2,210 53,211.5 Q47.2,213 46,219 Q44.8,213 39,211.5 Q44.8,210 46,204Z" opacity="0.65"/>
+    <circle cx="204" cy="204" r="3" opacity="0.75"/>
+    <circle cx="192" cy="186" r="1.8" opacity="0.6"/>
+    <circle cx="62" cy="84" r="2" opacity="0.55"/>
+  </g>
+  <g filter="url(#ds)">
+    
+      <!-- Warm basalt zen stones + glowing lotus -->
+      <ellipse cx="128" cy="184" rx="68" ry="26" fill="url(#gStone)" stroke="#c7b2e8" stroke-width="2.5"/>
+      <ellipse cx="128" cy="152" rx="48" ry="20" fill="url(#gStone)" stroke="#d5c0f5" stroke-width="2.5"/>
+      <ellipse cx="128" cy="126" rx="30" ry="14" fill="url(#gStone)" stroke="#e4d4ff" stroke-width="2"/>
+      <!-- Lotus flower -->
+      <g transform="translate(0,-14)">
+        <path d="M128,68 Q144,98 128,122 Q112,98 128,68Z" fill="#ff9ed2" stroke="#ffe3f2" stroke-width="2"/>
+        <path d="M128,122 Q160,104 168,82 Q144,86 128,122Z" fill="#ff7ec2" stroke="#ffe3f2" stroke-width="2"/>
+        <path d="M128,122 Q96,104 88,82 Q112,86 128,122Z" fill="#ff7ec2" stroke="#ffe3f2" stroke-width="2"/>
+        <path d="M128,122 Q176,120 184,102 Q156,102 128,122Z" fill="#e862b0" stroke="#ffdbf0" stroke-width="1.8"/>
+        <path d="M128,122 Q80,120 72,102 Q100,102 128,122Z" fill="#e862b0" stroke="#ffdbf0" stroke-width="1.8"/>
+      </g>
+    
+  </g>
+</svg>
