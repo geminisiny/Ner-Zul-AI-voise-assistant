@@ -191,7 +191,12 @@
       this.eventIndex = 0;
       this.nextEventTime = 0;
       this.loopCount = 0;
-      this.fadeInEndTime = 0;
+      this.fadeStartPerf = 0;
+      this.fadeDurationMs = 3000;
+      this.fadeFromVol = 0;
+      this.fadeToVol = 0;
+      this.currentVol = 0;
+      this.fadeRafId = null;
       this.isDucked = false;
 
       // Extended chromatic pitch table (for lush maj9, m9, Fm6 borrowed nostalgia chords!)
@@ -281,9 +286,9 @@
       if (!AudioCtx) return false;
       this.ctx = new AudioCtx();
 
-      // Master warm background volume
+      // Master warm background volume — start at literal 0 silence!
       this.master = this.ctx.createGain();
-      this.master.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+      this.master.gain.value = 0;
       this.master.connect(this.ctx.destination);
 
       // Dual-tap snowy concert-hall echo (prime ratios 0.31s & 0.47s -> lush Genshin ambience!)
@@ -316,40 +321,68 @@
       return true;
     }
 
-    startIfEnabled() {
-      if (!state.soundEnabled) return;
-      if (!this.initContext()) return;
+    rampMasterTo(targetVol, durationMs, cubicIn = false) {
+      if (!this.master) return;
+      if (this.fadeRafId) {
+        cancelAnimationFrame(this.fadeRafId);
+        this.fadeRafId = null;
+      }
+      this.fadeFromVol = this.currentVol;
+      this.fadeToVol = targetVol;
+      this.fadeDurationMs = Math.max(50, durationMs);
+      this.fadeStartPerf = performance.now();
 
-      // Never restart or interrupt an already-playing fade-in on extra taps
-      if (this.isPlaying && this.ctx.state === 'running') return;
-
-      const beginFadeAndLoop = () => {
-        if (!state.soundEnabled || !this.ctx || !this.master) return;
-        if (this.isPlaying) return;
-        this.isPlaying = true;
-
-        const now = this.ctx.currentTime;
-        const targetVol = this.isDucked ? 0.11 : 0.25;
-        this.fadeInEndTime = now + 3.05;
-
-        // Smooth perceptual 3-second fade-in from complete silence (anchored for iOS Safari!)
-        this.master.gain.cancelScheduledValues(now);
-        this.master.gain.setValueAtTime(0.0001, now);
-        this.master.gain.linearRampToValueAtTime(targetVol * 0.08, now + 0.7);
-        this.master.gain.linearRampToValueAtTime(targetVol * 0.30, now + 1.5);
-        this.master.gain.linearRampToValueAtTime(targetVol * 0.65, now + 2.3);
-        this.master.gain.linearRampToValueAtTime(targetVol, now + 3.0);
-
-        this.nextEventTime = now + 0.06;
-        if (!this.timerId) {
-          this.timerId = setInterval(() => this.scheduler(), 80);
+      const step = (nowPerf) => {
+        const p = Math.min(1, (nowPerf - this.fadeStartPerf) / this.fadeDurationMs);
+        // Cubic perceptual fade-in sounds super gradual & whisper-soft at the start!
+        const eased = cubicIn ? (p * p * p) : p;
+        const v = this.fadeFromVol + (this.fadeToVol - this.fadeFromVol) * eased;
+        this.currentVol = v;
+        if (this.master && this.ctx) {
+          this.master.gain.setValueAtTime(v, this.ctx.currentTime);
+        }
+        if (p < 1) {
+          this.fadeRafId = requestAnimationFrame(step);
+        } else {
+          this.fadeRafId = null;
         }
       };
 
+      this.fadeRafId = requestAnimationFrame(step);
+    }
+
+    startIfEnabled() {
+      if (!state.soundEnabled) return;
+      if (!this.initContext()) return;
+      if (this.isPlaying) {
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return;
+      }
+
+      this.isPlaying = true;
+      this.currentVol = 0;
+      this.master.gain.value = 0;
+
+      const kickOff = () => {
+        if (!state.soundEnabled || !this.ctx || !this.master) return;
+        const now = this.ctx.currentTime;
+        this.master.gain.setValueAtTime(0, now);
+        this.nextEventTime = now + 0.05;
+        if (!this.timerId) {
+          this.timerId = setInterval(() => this.scheduler(), 80);
+        }
+        // Guaranteed real wall-clock 3.0-second perceptual fade-in from 0 -> 0.24
+        this.rampMasterTo(this.isDucked ? 0.11 : 0.24, 3000, true);
+      };
+
       if (this.ctx.state === 'suspended') {
-        this.ctx.resume().then(beginFadeAndLoop).catch(() => {});
+        this.ctx.resume().then(kickOff).catch(() => {
+          this.isPlaying = false;
+        });
       } else {
-        beginFadeAndLoop();
+        kickOff();
       }
     }
 
@@ -359,32 +392,21 @@
           if (this.ctx.state === 'suspended') {
             this.ctx.resume().catch(() => {});
           }
-          const now = this.ctx.currentTime;
-          const targetVol = this.isDucked ? 0.11 : 0.25;
-          this.fadeInEndTime = now + 3.05;
-          this.master.gain.cancelScheduledValues(now);
-          this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now);
-          this.master.gain.linearRampToValueAtTime(targetVol, now + 3.0);
+          this.rampMasterTo(this.isDucked ? 0.11 : 0.24, 3000, true);
         } else {
           this.startIfEnabled();
         }
       } else if (this.ctx && this.master) {
-        const now = this.ctx.currentTime;
-        this.master.gain.cancelScheduledValues(now);
-        this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now);
-        this.master.gain.linearRampToValueAtTime(0.0001, now + 0.35);
+        this.rampMasterTo(0, 350, false);
       }
     }
 
     duck(isDucked) {
       this.isDucked = isDucked;
       if (!this.ctx || !this.master || !state.soundEnabled || !this.isPlaying) return;
-      const now = this.ctx.currentTime;
-      // Don't abruptly jump volume during the initial 3-second fade-in!
-      if (now < this.fadeInEndTime) return;
-      this.master.gain.cancelScheduledValues(now);
-      this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now);
-      this.master.gain.linearRampToValueAtTime(isDucked ? 0.11 : 0.25, now + 0.45);
+      // Don't interrupt an active initial 3-second fade-in!
+      if (this.fadeRafId && this.fadeDurationMs >= 2500) return;
+      this.rampMasterTo(isDucked ? 0.11 : 0.24, 450, false);
     }
 
     playFeltPianoCelesta(freq, t, dur, velocity = 0.85, sparkle = false) {
