@@ -468,16 +468,16 @@ body {
 /* Individual Roulette Cards */
 .r-card {
   position: relative;
-  flex: 0 0 132px;
-  width: 132px;
+  flex: 0 0 142px;
+  width: 142px;
   height: 138px;
   border-radius: 12px;
-  padding: 6px 6px 8px;
+  padding: 7px 11px 9px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  gap: 5px;
+  gap: 0;
   text-align: center;
   overflow: hidden;
   border: 1.5px solid rgba(255, 255, 255, 0.14);
@@ -546,6 +546,7 @@ body {
 .r-card-visual {
   width: 52px;
   height: 52px;
+  margin-top: 5px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -579,26 +580,14 @@ body {
 
 .r-card-name {
   width: 100%;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 9.2px;
+  margin-top: 7px;
+  font-size: 9px;
   font-weight: 700;
-  line-height: 1.14;
+  line-height: 1.18;
   color: #f7f3eb;
+  text-align: center;
   word-break: break-word;
   overflow-wrap: break-word;
-}
-
-.r-card-name.is-long {
-  font-size: 8.3px;
-  line-height: 1.09;
-}
-
-.r-card-name.is-xlong {
-  font-size: 7.6px;
-  line-height: 1.06;
 }
 
 /* ================= BOTTOM DOCK ================= */
@@ -1747,7 +1736,8 @@ body {
     height: 142px;
   }
   .r-card {
-    height: 124px;
+    height: 126px;
+    padding: 6px 10px 8px;
   }
   .r-card-visual,
   .r-card-thumb {
@@ -1755,13 +1745,9 @@ body {
     height: 44px;
   }
   .r-card-name {
-    font-size: 8.6px;
-  }
-  .r-card-name.is-long {
-    font-size: 7.8px;
-  }
-  .r-card-name.is-xlong {
-    font-size: 7.2px;
+    margin-top: 6px;
+    font-size: 8.5px;
+    line-height: 1.16;
   }
   .gift-slot {
     height: 54px;

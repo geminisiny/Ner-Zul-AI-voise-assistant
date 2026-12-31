@@ -533,7 +533,7 @@
   /* =========================================================
      6. ROULETTE RENDERING & SPIN ENGINE
      ========================================================= */
-  const CARD_WIDTH = 132;
+  const CARD_WIDTH = 142;
   const CARD_GAP = 10;
   const CARD_STEP = CARD_WIDTH + CARD_GAP;
 
@@ -546,12 +546,10 @@
       ? `<img class="r-card-thumb" src="${item.image}" alt="" draggable="false" />`
       : `<span class="r-card-emoji" aria-hidden="true">${item.emoji}</span>`;
 
-    const lenClass = item.name.length > 35 ? ' is-xlong' : item.name.length > 24 ? ' is-long' : '';
-
     card.innerHTML = `
       <div class="r-card-stars">${stars}</div>
       <div class="r-card-visual">${visualHTML}</div>
-      <div class="r-card-name${lenClass}">${item.name}</div>
+      <div class="r-card-name">${item.name}</div>
     `;
     return card;
   }
