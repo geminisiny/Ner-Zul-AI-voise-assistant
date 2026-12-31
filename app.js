@@ -202,41 +202,105 @@
     playWishMeteor(isFiveStar) {
       if (!this.ctx || !state.soundEnabled) return;
       const now = this.ctx.currentTime;
-      // Ethereal rising shimmer
-      const shimmer = isFiveStar
-        ? [392.0, 493.88, 587.33, 739.99, 880.0, 1174.66, 1567.98]
-        : [329.63, 392.0, 493.88, 659.25, 783.99, 987.77];
-      shimmer.forEach((freq, i) => {
-        this.tone(freq, now + i * 0.16, 0.85, 'sine', 0.065);
-        this.tone(freq * 2, now + i * 0.16 + 0.03, 0.45, 'triangle', 0.025);
+
+      // 1. Filtered cosmic wind whoosh (white noise through sweeping bandpass filter)
+      try {
+        const dur = 2.75;
+        const sampleRate = this.ctx.sampleRate;
+        const buf = this.ctx.createBuffer(1, Math.floor(sampleRate * dur), sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buf;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.Q.setValueAtTime(2.6, now);
+        filter.frequency.setValueAtTime(260, now);
+        filter.frequency.exponentialRampToValueAtTime(1650, now + 1.15);
+        filter.frequency.exponentialRampToValueAtTime(3200, now + 2.15);
+        filter.frequency.exponentialRampToValueAtTime(420, now + dur);
+
+        const nGain = this.ctx.createGain();
+        nGain.gain.setValueAtTime(0.0001, now);
+        nGain.gain.exponentialRampToValueAtTime(0.06, now + 0.5);
+        nGain.gain.exponentialRampToValueAtTime(isFiveStar ? 0.12 : 0.085, now + 1.2);
+        nGain.gain.exponentialRampToValueAtTime(0.14, now + 2.25);
+        nGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        noise.connect(filter);
+        filter.connect(nGain);
+        nGain.connect(this.ctx.destination);
+        noise.start(now);
+        noise.stop(now + dur + 0.05);
+      } catch (_) {
+        // Fallback silently if noise buffer unsupported
+      }
+
+      // 2. Blue fakeout starry glide (0.0s -> 1.0s)
+      const blueGlide = [523.25, 659.25, 783.99, 987.77];
+      blueGlide.forEach((f, i) => {
+        this.tone(f, now + i * 0.18, 0.7, 'sine', 0.045);
       });
-      // Burst chord around 1.45s
-      const burst = now + 1.45;
-      const chord = isFiveStar
-        ? [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5]
-        : [293.66, 369.99, 440.0, 587.33, 880.0];
-      chord.forEach((freq) => {
-        this.tone(freq, burst, 1.35, 'triangle', 0.075);
+
+      // 3. Color-Turn Ignition (~1.12s): Violet shimmer (4★) or Golden Fanfare (5★)
+      const ign = now + 1.12;
+      const ignitionArp = isFiveStar
+        ? [523.25, 659.25, 783.99, 987.77, 1174.66, 1318.51, 1567.98, 2093.0]
+        : [440.0, 554.37, 659.25, 880.0, 1108.73, 1318.51];
+      ignitionArp.forEach((f, i) => {
+        this.tone(f, ign + i * 0.095, 0.9, 'sine', isFiveStar ? 0.07 : 0.058);
+        this.tone(f * 2, ign + i * 0.095 + 0.02, 0.45, 'triangle', 0.022);
+      });
+
+      // Warm orchestral pad swell on ignition
+      const pad = isFiveStar ? [261.63, 392.0, 493.88, 587.33] : [220.0, 329.63, 440.0];
+      pad.forEach((f) => this.tone(f, ign + 0.05, 1.35, 'triangle', 0.055));
+
+      // 4. Camera Dive & Supernova Impact (~2.22s)
+      const impact = now + 2.22;
+      this.tone(125, impact, 0.72, 'sine', 0.18, 36); // Sub-bass boom
+      const burstChord = isFiveStar
+        ? [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5, 1318.51]
+        : [293.66, 369.99, 440.0, 587.33, 880.0, 1174.66];
+      burstChord.forEach((f) => {
+        this.tone(f, impact, 1.45, 'triangle', 0.068);
       });
     }
 
     playReveal(isFiveStar) {
       if (!this.ctx || !state.soundEnabled) return;
       const now = this.ctx.currentTime;
+
+      // Silhouette flash resonance (0.0s)
+      this.tone(isFiveStar ? 783.99 : 659.25, now, 0.45, 'sine', 0.065);
+
+      // Color-snap impact chord (0.35s)
+      const snap = now + 0.35;
+      const snapChord = isFiveStar
+        ? [261.63, 392.0, 523.25, 659.25, 987.77, 1567.98]
+        : [220.0, 329.63, 440.0, 554.37, 880.0];
+      snapChord.forEach((f) => this.tone(f, snap, 1.15, 'triangle', 0.065));
+
+      // Per-star ascending harp pings synced with CSS star slams (0.48s+)
       const starCount = isFiveStar ? 5 : 4;
       const scale = isFiveStar
         ? [523.25, 659.25, 783.99, 987.77, 1318.51]
         : [440.0, 554.37, 659.25, 880.0];
       for (let i = 0; i < starCount; i++) {
-        this.tone(scale[i], now + 0.12 + i * 0.11, 0.65, 'sine', 0.09);
-        this.tone(scale[i] * 2, now + 0.13 + i * 0.11, 0.35, 'triangle', 0.03);
+        const st = now + 0.48 + i * 0.115;
+        this.tone(scale[i], st, 0.72, 'sine', 0.092);
+        this.tone(scale[i] * 2, st + 0.015, 0.38, 'triangle', 0.032);
       }
-      // Lush final bell chord
-      const finale = now + 0.15 + starCount * 0.11;
+
+      // Lush final shimmer bell chord
+      const finale = now + 0.54 + starCount * 0.115;
       const chord = isFiveStar
-        ? [261.63, 392.0, 523.25, 659.25, 783.99, 1046.5]
-        : [220.0, 329.63, 440.0, 554.37, 659.25];
-      chord.forEach((f) => this.tone(f, finale, 1.4, 'sine', 0.065));
+        ? [261.63, 392.0, 523.25, 659.25, 783.99, 1046.5, 1567.98]
+        : [220.0, 329.63, 440.0, 554.37, 659.25, 1108.73];
+      chord.forEach((f) => this.tone(f, finale, 1.55, 'sine', 0.058));
     }
 
     playResetChime() {
@@ -279,6 +343,7 @@
     skipCutsceneBtn: document.getElementById('skipCutsceneBtn'),
     revealModal: document.getElementById('revealModal'),
     revealParticles: document.getElementById('revealParticles'),
+    revealNewBadge: document.getElementById('revealNewBadge'),
     revealRarityPill: document.getElementById('revealRarityPill'),
     revealImg: document.getElementById('revealImg'),
     revealStars: document.getElementById('revealStars'),
@@ -600,8 +665,20 @@
   }
 
   /* =========================================================
-     7. GENSHIN IMPACT WISH METEOR CUTSCENE
+     7. AUTHENTIC GENSHIN IMPACT WISH METEOR CUTSCENE
      ========================================================= */
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function lerpRGB(c1, c2, t) {
+    return [
+      Math.round(lerp(c1[0], c2[0], t)),
+      Math.round(lerp(c1[1], c2[1], t)),
+      Math.round(lerp(c1[2], c2[2], t))
+    ];
+  }
+
   function playWishCutscene(prize, onComplete) {
     const isFiveStar = prize.rarity === 5;
     const overlay = els.wishCutscene;
@@ -620,22 +697,47 @@
 
     sfx.playWishMeteor(isFiveStar);
 
-    // Background stars
-    const bgStars = Array.from({ length: 110 }, () => ({
+    // Rich cosmic starfield with twinkle phases
+    const bgStars = Array.from({ length: 135 }, () => ({
       x: Math.random() * w,
-      y: Math.random() * h,
-      r: Math.random() * 1.8 + 0.4,
-      a: Math.random() * 0.7 + 0.2
+      y: Math.random() * h * 0.85,
+      r: Math.random() * 1.9 + 0.35,
+      phase: Math.random() * Math.PI * 2,
+      speed: Math.random() * 0.08 + 0.03,
+      isDiamond: Math.random() < 0.16
+    }));
+
+    // Layered Genshin twilight cloudscape along the bottom horizon
+    const clouds = Array.from({ length: 18 }, (_, i) => ({
+      x: (w / 14) * i - w * 0.12 + (Math.random() - 0.5) * 35,
+      y: h * (0.77 + (i % 3) * 0.07) + (Math.random() - 0.5) * 18,
+      rx: 72 + Math.random() * 78,
+      ry: 32 + Math.random() * 28,
+      drift: (Math.random() * 0.25 + 0.1) * (i % 2 === 0 ? 1 : -1)
+    }));
+
+    // Speed lines for the final dive
+    const speedLines = Array.from({ length: 34 }, (_, i) => ({
+      angle: (Math.PI * 2 * i) / 34 + (Math.random() - 0.5) * 0.1,
+      inner: 38 + Math.random() * 70,
+      len: 120 + Math.random() * 240,
+      width: Math.random() * 2.4 + 0.8
     }));
 
     const trail = [];
+    const stardust = [];
     const burstParticles = [];
     let finished = false;
     let rafId = null;
 
-    const TOTAL_MS = 2350;
-    const BURST_T = 0.62;
+    const TOTAL_MS = 3100;
+    const IGNITION_T = 0.36; // Classic blue -> purple/gold reveal turn!
+    const DIVE_T = 0.72;     // Camera dive & supernova impact
     const startTime = performance.now();
+
+    const BLUE_RGB = [110, 212, 255];
+    const TARGET_RGB = isFiveStar ? [255, 196, 56] : [196, 108, 255];
+    const TARGET_CORE_RGB = isFiveStar ? [255, 240, 170] : [238, 196, 255];
 
     function finish() {
       if (finished) return;
@@ -647,112 +749,294 @@
         overlay.classList.add('hidden');
         els.wishFlash.classList.remove('active');
         onComplete();
-      }, 240);
+      }, 210);
     }
 
     els.skipCutsceneBtn.onclick = () => {
       finish();
     };
 
+    function drawCelestiaRing(cx, cy, radius, rot, alpha) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.strokeStyle = `rgba(218, 232, 255, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.setLineDash([5, 9]);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.82, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      for (let i = 0; i < 4; i++) {
+        const a = (Math.PI / 2) * i;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * radius * 0.74, Math.sin(a) * radius * 0.74);
+        ctx.lineTo(Math.cos(a) * radius * 1.08, Math.sin(a) * radius * 1.08);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     function drawFrame(now) {
       if (finished) return;
       const t = Math.min(1, (now - startTime) / TOTAL_MS);
 
-      // Deep sky gradient shifting slightly to gold/purple at burst
+      // Smooth rarity color turn starting right at IGNITION_T
+      const turnProgress = Math.max(0, Math.min(1, (t - IGNITION_T) / 0.14));
+      const rgb = lerpRGB(BLUE_RGB, TARGET_RGB, turnProgress);
+      const coreRgb = lerpRGB([215, 245, 255], TARGET_CORE_RGB, turnProgress);
+      const glowStr = `${rgb[0]}, ${rgb[1]}, ${rgb[2]}`;
+      const coreStr = `${coreRgb[0]}, ${coreRgb[1]}, ${coreRgb[2]}`;
+
+      // 1. Deep Genshin night sky shifting subtly warm/violet as comet ignites
       const sky = ctx.createLinearGradient(0, 0, 0, h);
-      sky.addColorStop(0, '#040819');
-      sky.addColorStop(0.55, '#0c183c');
-      sky.addColorStop(1, '#192a5c');
+      sky.addColorStop(0, '#030716');
+      sky.addColorStop(0.5, turnProgress > 0.1
+        ? `rgb(${Math.round(lerp(11, isFiveStar ? 38 : 30, turnProgress))}, ${Math.round(lerp(22, isFiveStar ? 26 : 16, turnProgress))}, ${Math.round(lerp(56, isFiveStar ? 34 : 74, turnProgress))})`
+        : '#0b1638');
+      sky.addColorStop(1, turnProgress > 0.1
+        ? `rgb(${Math.round(lerp(24, isFiveStar ? 78 : 66, turnProgress))}, ${Math.round(lerp(42, isFiveStar ? 48 : 28, turnProgress))}, ${Math.round(lerp(94, isFiveStar ? 32 : 124, turnProgress))})`
+        : '#182a5e');
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, w, h);
 
-      // Stars
+      // Faint Celestia astrolabe rotating in upper sky
+      drawCelestiaRing(w * 0.5, h * 0.34, Math.min(w, h) * 0.34, t * 0.7, 0.11 + turnProgress * 0.08);
+
+      // 2. Twinkling stars
       for (const s of bgStars) {
-        ctx.fillStyle = `rgba(255, 250, 236, ${s.a})`;
+        s.phase += s.speed;
+        const a = 0.28 + 0.65 * (0.5 + 0.5 * Math.sin(s.phase));
+        if (s.isDiamond) {
+          drawFourPointStar(ctx, s.x, s.y, s.r * 2.8, `rgba(255, 250, 232, ${(a * 0.85).toFixed(2)})`);
+        } else {
+          ctx.fillStyle = `rgba(255, 250, 236, ${a.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 3. Twilight clouds illuminated dynamically by the comet overhead
+      for (const c of clouds) {
+        c.x += c.drift;
+        const cloudGrad = ctx.createRadialGradient(c.x, c.y - c.ry * 0.35, c.ry * 0.15, c.x, c.y, c.rx);
+        cloudGrad.addColorStop(0, `rgba(${glowStr}, ${(0.22 + turnProgress * 0.24).toFixed(2)})`);
+        cloudGrad.addColorStop(0.55, `rgba(28, 38, 78, 0.52)`);
+        cloudGrad.addColorStop(1, 'rgba(10, 15, 36, 0)');
+        ctx.fillStyle = cloudGrad;
         ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.ellipse(c.x, c.y, c.rx, c.ry, 0, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Curved Genshin meteor path (top-right -> sweeping center-left -> diving into center burst)
-      const p0 = { x: w * 0.92, y: h * 0.08 };
-      const p1 = { x: w * 0.16, y: h * 0.28 };
-      const p2 = { x: w * 0.5, y: h * 0.48 };
+      // Meteor cubic Bezier trajectory: classic Genshin sweep from upper-left -> arching high across sky -> diving to center
+      const p0 = { x: w * 0.08, y: h * 0.12 };
+      const p1 = { x: w * 0.88, y: h * 0.06 };
+      const p2 = { x: w * 0.18, y: h * 0.34 };
+      const p3 = { x: w * 0.5, y: h * 0.45 };
 
-      const mt = Math.min(1, t / BURST_T);
-      const easeM = 1 - Math.pow(1 - mt, 2.2);
-      const inv = 1 - easeM;
-      const mx = inv * inv * p0.x + 2 * inv * easeM * p1.x + easeM * easeM * p2.x;
-      const my = inv * inv * p0.y + 2 * inv * easeM * p1.y + easeM * easeM * p2.y;
+      if (t <= DIVE_T) {
+        const mt = t / DIVE_T;
+        const easeM = mt < 0.5
+          ? 1.55 * mt * mt + 0.22 * mt
+          : 1 - Math.pow(1 - mt, 2.2) * 0.65;
+        const u = Math.min(1, easeM);
+        const inv = 1 - u;
 
-      // Color shifts from blue-white to violet (4★) or blazing gold (5★)
-      const colorShift = Math.max(0, Math.min(1, (t - 0.34) / 0.25));
-      const coreColor = isFiveStar
-        ? (colorShift > 0.35 ? '#ffd452' : '#9ee5ff')
-        : (colorShift > 0.35 ? '#cf82ff' : '#9ee5ff');
-      const glowRGB = isFiveStar
-        ? (colorShift > 0.35 ? '255, 194, 58' : '125, 215, 255')
-        : (colorShift > 0.35 ? '194, 110, 255' : '125, 215, 255');
+        const mx = inv * inv * inv * p0.x + 3 * inv * inv * u * p1.x + 3 * inv * u * u * p2.x + u * u * u * p3.x;
+        const my = inv * inv * inv * p0.y + 3 * inv * inv * u * p1.y + 3 * inv * u * u * p2.y + u * u * u * p3.y;
 
-      if (t <= BURST_T) {
-        trail.push({ x: mx, y: my, r: 7 + colorShift * 5, alpha: 1 });
-        if (trail.length > 36) trail.shift();
+        // Tangent direction for perpendicular helix ribbons
+        const prev = trail.length > 0 ? trail[trail.length - 1] : { x: mx - 1, y: my };
+        const angle = Math.atan2(my - prev.y, mx - prev.x);
+        const nx = -Math.sin(angle);
+        const ny = Math.cos(angle);
 
-        // Draw glowing comet tail
-        for (let i = 0; i < trail.length; i++) {
-          const pt = trail[i];
-          const ratio = i / trail.length;
-          ctx.fillStyle = `rgba(${glowRGB}, ${(ratio * 0.55).toFixed(2)})`;
-          ctx.beginPath();
-          ctx.arc(pt.x, pt.y, pt.r * ratio * 1.4, 0, Math.PI * 2);
-          ctx.fill();
+        trail.push({ x: mx, y: my, nx, ny, turn: turnProgress, time: t });
+        if (trail.length > 48) trail.shift();
+
+        // Spawn sparkling stardust off the comet
+        const spawnCount = turnProgress > 0.2 ? (isFiveStar ? 5 : 3) : 2;
+        for (let k = 0; k < spawnCount; k++) {
+          stardust.push({
+            x: mx + (Math.random() - 0.5) * 18,
+            y: my + (Math.random() - 0.5) * 18,
+            vx: (Math.random() - 0.5) * 1.8 - Math.cos(angle) * 0.9,
+            vy: (Math.random() - 0.5) * 1.8 - Math.sin(angle) * 0.9,
+            life: 1,
+            size: Math.random() * 4.5 + 1.5,
+            isStar: Math.random() < 0.45,
+            color: turnProgress > 0.2 ? glowStr : '145, 224, 255'
+          });
         }
 
-        // Outer meteor halo
-        const halo = ctx.createRadialGradient(mx, my, 2, mx, my, 58 + colorShift * 35);
+        // Draw sweeping comet luminous tail
+        for (let i = 1; i < trail.length; i++) {
+          const pt = trail[i];
+          const prevPt = trail[i - 1];
+          const ratio = i / trail.length;
+          const segRgb = lerpRGB(BLUE_RGB, TARGET_RGB, pt.turn);
+          const segStr = `${segRgb[0]}, ${segRgb[1]}, ${segRgb[2]}`;
+
+          ctx.strokeStyle = `rgba(${segStr}, ${(ratio * 0.72).toFixed(2)})`;
+          ctx.lineWidth = ratio * (14 + pt.turn * (isFiveStar ? 14 : 8));
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(prevPt.x, prevPt.y);
+          ctx.lineTo(pt.x, pt.y);
+          ctx.stroke();
+
+          // Bright white inner core line
+          ctx.strokeStyle = `rgba(255, 255, 255, ${(ratio * 0.85).toFixed(2)})`;
+          ctx.lineWidth = ratio * 4.2;
+          ctx.beginPath();
+          ctx.moveTo(prevPt.x, prevPt.y);
+          ctx.lineTo(pt.x, pt.y);
+          ctx.stroke();
+        }
+
+        // Dual intertwining Genshin helix energy ribbons after ignition!
+        if (turnProgress > 0.05 && trail.length > 6) {
+          for (const sign of [-1, 1]) {
+            ctx.beginPath();
+            for (let i = 0; i < trail.length; i++) {
+              const pt = trail[i];
+              const ratio = i / trail.length;
+              const wave = Math.sin(i * 0.55 - t * 28) * (16 + (isFiveStar ? 10 : 5)) * ratio * pt.turn * sign;
+              const rx = pt.x + pt.nx * wave;
+              const ry = pt.y + pt.ny * wave;
+              if (i === 0) ctx.moveTo(rx, ry);
+              else ctx.lineTo(rx, ry);
+            }
+            ctx.strokeStyle = `rgba(${coreStr}, ${(0.78 * turnProgress).toFixed(2)})`;
+            ctx.lineWidth = isFiveStar ? 2.6 : 1.9;
+            ctx.stroke();
+          }
+        }
+
+        // Draw stardust motes
+        for (let i = stardust.length - 1; i >= 0; i--) {
+          const p = stardust[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.life -= 0.026;
+          if (p.life <= 0) {
+            stardust.splice(i, 1);
+            continue;
+          }
+          if (p.isStar) {
+            drawFourPointStar(ctx, p.x, p.y, p.size * p.life * 1.4, `rgba(${p.color}, ${p.life.toFixed(2)})`);
+          } else {
+            ctx.fillStyle = `rgba(${p.color}, ${p.life.toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * p.life * 0.65, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Dramatic Ignition Shockwave Ring right when color turns!
+        if (t >= IGNITION_T && t <= IGNITION_T + 0.24) {
+          const it = (t - IGNITION_T) / 0.24;
+          const ignR = 14 + it * (isFiveStar ? 165 : 120);
+          ctx.strokeStyle = `rgba(${coreStr}, ${(1 - it).toFixed(2)})`;
+          ctx.lineWidth = (1 - it) * (isFiveStar ? 7 : 4.5);
+          ctx.beginPath();
+          ctx.arc(mx, my, ignR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Horizontal anamorphic lens flare at ignition
+          const flareW = (1 - it) * w * (isFiveStar ? 0.95 : 0.65);
+          const flareGrad = ctx.createLinearGradient(mx - flareW / 2, my, mx + flareW / 2, my);
+          flareGrad.addColorStop(0, 'rgba(255,255,255,0)');
+          flareGrad.addColorStop(0.5, `rgba(${coreStr}, ${(1 - it) * 0.95})`);
+          flareGrad.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = flareGrad;
+          ctx.fillRect(mx - flareW / 2, my - 3, flareW, 6);
+        }
+
+        // Meteor head volumetric halo + rotating 4-point star
+        const headScale = 1 + turnProgress * (isFiveStar ? 0.72 : 0.42);
+        const haloR = 72 * headScale;
+        const halo = ctx.createRadialGradient(mx, my, 2, mx, my, haloR);
         halo.addColorStop(0, '#ffffff');
-        halo.addColorStop(0.25, coreColor);
-        halo.addColorStop(0.6, `rgba(${glowRGB}, 0.35)`);
+        halo.addColorStop(0.22, `rgb(${coreStr})`);
+        halo.addColorStop(0.52, `rgba(${glowStr}, 0.55)`);
         halo.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = halo;
         ctx.beginPath();
-        ctx.arc(mx, my, 92, 0, Math.PI * 2);
+        ctx.arc(mx, my, haloR, 0, Math.PI * 2);
         ctx.fill();
 
-        // Four-point Genshin star head
-        drawFourPointStar(ctx, mx, my, 24 + colorShift * 14, '#ffffff');
+        drawFourPointStar(ctx, mx, my, 26 * headScale, '#ffffff');
+        if (isFiveStar && turnProgress > 0.2) {
+          ctx.save();
+          ctx.translate(mx, my);
+          ctx.rotate(Math.PI / 4 + t * 2);
+          drawFourPointStar(ctx, 0, 0, 18 * headScale, `rgba(255, 224, 128, ${(turnProgress * 0.9).toFixed(2)})`);
+          ctx.restore();
+        }
       } else {
-        // Supernova burst phase!
-        const bt = (t - BURST_T) / (1 - BURST_T);
+        // Phase 3: Steep Camera Dive & Supernova Impact!
+        const bt = (t - DIVE_T) / (1 - DIVE_T);
+        const cx = p3.x;
+        const cy = p3.y;
 
         if (burstParticles.length === 0) {
-          const count = isFiveStar ? 70 : 48;
+          const count = isFiveStar ? 95 : 64;
           for (let i = 0; i < count; i++) {
-            const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
-            const speed = (Math.random() * 5.5 + 2.2) * (isFiveStar ? 1.3 : 1.0);
+            const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.22;
+            const speed = (Math.random() * 8.5 + 2.8) * (isFiveStar ? 1.38 : 1.05);
             burstParticles.push({
-              x: p2.x,
-              y: p2.y,
-              vx: Math.cos(angle) * speed,
-              vy: Math.sin(angle) * speed,
-              size: Math.random() * 4 + 1.8
+              x: cx,
+              y: cy,
+              vx: Math.cos(a) * speed,
+              vy: Math.sin(a) * speed,
+              size: Math.random() * 5.2 + 2,
+              isStar: Math.random() < 0.45
             });
           }
         }
 
-        // Expanding shockwave ring
-        const ringR = bt * Math.max(w, h) * 0.72;
-        ctx.strokeStyle = `rgba(${glowRGB}, ${(1 - bt) * 0.9})`;
-        ctx.lineWidth = (1 - bt) * (isFiveStar ? 14 : 9);
-        ctx.beginPath();
-        ctx.arc(p2.x, p2.y, ringR, 0, Math.PI * 2);
-        ctx.stroke();
+        // Radial anime speed-lines rushing outward
+        ctx.save();
+        for (const sl of speedLines) {
+          const r1 = sl.inner + bt * 95;
+          const r2 = r1 + sl.len * (0.4 + bt * 0.9);
+          ctx.strokeStyle = `rgba(${coreStr}, ${((1 - bt * 0.5) * 0.65).toFixed(2)})`;
+          ctx.lineWidth = sl.width;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(sl.angle) * r1, cy + Math.sin(sl.angle) * r1);
+          ctx.lineTo(cx + Math.cos(sl.angle) * r2, cy + Math.sin(sl.angle) * r2);
+          ctx.stroke();
+        }
+        ctx.restore();
 
-        // Radiant center bloom
-        const bloomR = 60 + bt * Math.max(w, h) * 0.85;
-        const bloom = ctx.createRadialGradient(p2.x, p2.y, 0, p2.x, p2.y, bloomR);
+        // Triple expanding Genshin shockwave rings
+        const ringDelays = [0, 0.14, 0.28];
+        for (const d of ringDelays) {
+          const rt = Math.max(0, Math.min(1, (bt - d) / (1 - d)));
+          if (rt > 0) {
+            const rr = rt * Math.max(w, h) * 0.88;
+            ctx.strokeStyle = `rgba(${glowStr}, ${((1 - rt) * 0.92).toFixed(2)})`;
+            ctx.lineWidth = (1 - rt) * (isFiveStar ? 16 : 11);
+            ctx.beginPath();
+            ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+
+        // Blinding central supernova bloom
+        const bloomR = 80 + Math.pow(bt, 1.35) * Math.max(w, h) * 1.18;
+        const bloom = ctx.createRadialGradient(cx, cy, 0, cx, cy, bloomR);
         bloom.addColorStop(0, '#ffffff');
-        bloom.addColorStop(0.35, `rgba(${glowRGB}, 0.85)`);
+        bloom.addColorStop(0.28, `rgba(${coreStr}, 0.96)`);
+        bloom.addColorStop(0.62, `rgba(${glowStr}, 0.72)`);
         bloom.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = bloom;
         ctx.fillRect(0, 0, w, h);
@@ -763,13 +1047,25 @@
           p.y += p.vy;
           p.vx *= 0.985;
           p.vy *= 0.985;
-          ctx.fillStyle = `rgba(255, 250, 232, ${(1 - bt * 0.7).toFixed(2)})`;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size * (1 - bt * 0.4), 0, Math.PI * 2);
-          ctx.fill();
+          const alpha = Math.max(0, 1 - bt * 0.65);
+          if (p.isStar) {
+            drawFourPointStar(ctx, p.x, p.y, p.size * 1.5, `rgba(255, 252, 238, ${alpha.toFixed(2)})`);
+          } else {
+            ctx.fillStyle = `rgba(255, 250, 232, ${alpha.toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * (1 - bt * 0.35), 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
 
-        drawFourPointStar(ctx, p2.x, p2.y, 44 + bt * 120, '#ffffff');
+        // Giant spinning celestial cross-star
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(bt * 0.65);
+        drawFourPointStar(ctx, 0, 0, 56 + bt * 190, '#ffffff');
+        ctx.rotate(Math.PI / 4);
+        drawFourPointStar(ctx, 0, 0, 32 + bt * 125, `rgba(${coreStr}, 0.9)`);
+        ctx.restore();
       }
 
       if (t < 1) {
@@ -815,31 +1111,37 @@
       ? ['#ffe484', '#ffb732', '#ffffff', '#fff2bd']
       : ['#e1b8ff', '#b56bff', '#ffffff', '#8be0ff'];
 
-    const sparks = Array.from({ length: isFiveStar ? 56 : 38 }, () => ({
+    const sparks = Array.from({ length: isFiveStar ? 74 : 50 }, () => ({
       x: Math.random() * w,
       y: Math.random() * h,
-      r: Math.random() * 2.8 + 1.1,
-      vy: -(Math.random() * 0.8 + 0.35),
-      vx: (Math.random() - 0.5) * 0.5,
+      r: Math.random() * 3.1 + 1.1,
+      vy: -(Math.random() * 0.9 + 0.35),
+      vx: (Math.random() - 0.5) * 0.55,
       color: colors[Math.floor(Math.random() * colors.length)],
-      phase: Math.random() * Math.PI * 2
+      phase: Math.random() * Math.PI * 2,
+      isDiamond: Math.random() < 0.36
     }));
 
     function loop() {
       ctx.clearRect(0, 0, w, h);
       for (const s of sparks) {
-        s.phase += 0.04;
+        s.phase += 0.045;
         s.y += s.vy;
-        s.x += s.vx + Math.sin(s.phase) * 0.3;
-        if (s.y < -10) {
-          s.y = h + 10;
+        s.x += s.vx + Math.sin(s.phase) * 0.35;
+        if (s.y < -14) {
+          s.y = h + 14;
           s.x = Math.random() * w;
         }
-        ctx.globalAlpha = 0.4 + 0.55 * (0.5 + 0.5 * Math.sin(s.phase));
-        ctx.fillStyle = s.color;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fill();
+        const a = 0.35 + 0.6 * (0.5 + 0.5 * Math.sin(s.phase));
+        ctx.globalAlpha = a;
+        if (s.isDiamond) {
+          drawFourPointStar(ctx, s.x, s.y, s.r * 2.4, s.color);
+        } else {
+          ctx.fillStyle = s.color;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.globalAlpha = 1;
       revealAnimId = requestAnimationFrame(loop);
@@ -851,9 +1153,17 @@
 
   function showRevealModal(prize, playSound = true) {
     const isFiveStar = prize.rarity === 5;
-    els.revealModal.classList.remove('hidden', 'theme-4', 'theme-5');
-    els.revealModal.classList.add(isFiveStar ? 'theme-5' : 'theme-4');
+    const isFreshDrop = isSpinning;
 
+    // Reset animation classes cleanly so silhouette + slash + flash replay every drop
+    els.revealModal.classList.remove('hidden', 'theme-4', 'theme-5', 'play-entrance', 'instant-view');
+    void els.revealModal.offsetWidth;
+    els.revealModal.classList.add(
+      isFiveStar ? 'theme-5' : 'theme-4',
+      isFreshDrop ? 'play-entrance' : 'instant-view'
+    );
+
+    els.revealNewBadge.classList.toggle('hidden', !isFreshDrop);
     els.revealRarityPill.textContent = isFiveStar
       ? '✦ ЛЕГЕНДАРНЫЙ ДАР • 5★ ✦'
       : '✦ ЭПИЧЕСКИЙ ДАР • 4★ ✦';
@@ -864,15 +1174,16 @@
     els.revealQuote.textContent = prize.quote;
 
     els.revealStars.innerHTML = '';
+    const baseDelay = isFreshDrop ? 0.48 : 0.05;
     for (let i = 0; i < prize.rarity; i++) {
       const span = document.createElement('span');
       span.className = 'reveal-star';
       span.textContent = '★';
-      span.style.animationDelay = `${0.12 + i * 0.1}s`;
+      span.style.animationDelay = `${baseDelay + i * 0.115}s`;
       els.revealStars.appendChild(span);
     }
 
-    els.claimBtn.querySelector('span').textContent = isSpinning
+    els.claimBtn.querySelector('span').textContent = isFreshDrop
       ? 'Забрать подарок'
       : 'Закрыть';
 

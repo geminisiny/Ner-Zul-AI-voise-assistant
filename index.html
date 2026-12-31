@@ -176,21 +176,68 @@
   <!-- Fullscreen Genshin Prize Reveal Modal -->
   <div id="revealModal" class="reveal-overlay hidden" role="dialog" aria-modal="true" aria-label="Выигранный подарок">
     <div class="reveal-backdrop"></div>
+    <div class="reveal-nebula" aria-hidden="true"></div>
     <div class="reveal-rays" id="revealRays" aria-hidden="true"></div>
+    <div class="reveal-rays-counter" aria-hidden="true"></div>
+
+    <!-- Rotating Genshin Celestial Astrolabe -->
+    <div class="reveal-astrolabe" aria-hidden="true">
+      <svg viewBox="0 0 420 420" class="astrolabe-svg astrolabe-outer">
+        <circle cx="210" cy="210" r="196" fill="none" stroke="currentColor" stroke-width="1.1" opacity="0.35"/>
+        <circle cx="210" cy="210" r="184" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="4 8" opacity="0.45"/>
+        <circle cx="210" cy="210" r="154" fill="none" stroke="currentColor" stroke-width="0.9" opacity="0.28"/>
+        <polygon points="210,10 218,32 210,26 202,32" fill="currentColor" opacity="0.75"/>
+        <polygon points="210,410 218,388 210,394 202,388" fill="currentColor" opacity="0.75"/>
+        <polygon points="10,210 32,218 26,210 32,202" fill="currentColor" opacity="0.75"/>
+        <polygon points="410,210 388,218 394,210 388,202" fill="currentColor" opacity="0.75"/>
+        <line x1="68" y1="68" x2="352" y2="352" stroke="currentColor" stroke-width="0.7" opacity="0.2"/>
+        <line x1="352" y1="68" x2="68" y2="352" stroke="currentColor" stroke-width="0.7" opacity="0.2"/>
+      </svg>
+      <svg viewBox="0 0 420 420" class="astrolabe-svg astrolabe-inner">
+        <circle cx="210" cy="210" r="136" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="18 10 3 10" opacity="0.5"/>
+        <rect x="116" y="116" width="188" height="188" fill="none" stroke="currentColor" stroke-width="0.8" opacity="0.24" transform="rotate(45 210 210)"/>
+        <circle cx="210" cy="74" r="3.5" fill="currentColor" opacity="0.8"/>
+        <circle cx="346" cy="210" r="3.5" fill="currentColor" opacity="0.8"/>
+        <circle cx="210" cy="346" r="3.5" fill="currentColor" opacity="0.8"/>
+        <circle cx="74" cy="210" r="3.5" fill="currentColor" opacity="0.8"/>
+      </svg>
+    </div>
+
     <canvas id="revealParticles" aria-hidden="true"></canvas>
+    <div class="reveal-slash" id="revealSlash" aria-hidden="true"></div>
+    <div class="reveal-flash-veil" id="revealFlashVeil" aria-hidden="true"></div>
 
     <div class="reveal-card" id="revealCard">
-      <div class="reveal-rarity-pill" id="revealRarityPill">ЭПИЧЕСКИЙ ДАР</div>
-
-      <div class="reveal-art-wrap" id="revealArtWrap">
-        <div class="reveal-art-ring"></div>
-        <img id="revealImg" class="reveal-img" src="" alt="" />
+      <div class="reveal-top-badges">
+        <span class="reveal-new-badge" id="revealNewBadge">НОВЫЙ</span>
+        <div class="reveal-rarity-pill" id="revealRarityPill">ЭПИЧЕСКИЙ ДАР</div>
       </div>
 
-      <div class="reveal-stars" id="revealStars" aria-label="Редкость"></div>
+      <div class="reveal-art-wrap" id="revealArtWrap">
+        <div class="reveal-burst-halo" aria-hidden="true"></div>
+        <div class="reveal-art-ring-outer" aria-hidden="true"></div>
+        <div class="reveal-art-ring" aria-hidden="true"></div>
+        <img id="revealImg" class="reveal-img" src="" alt="" />
+        <div class="reveal-img-sheen" aria-hidden="true"></div>
+      </div>
 
-      <h2 class="reveal-title" id="revealTitle"></h2>
-      <p class="reveal-quote" id="revealQuote"></p>
+      <div class="reveal-info-block">
+        <!-- Cryo Emblem Watermark like Genshin Element Icon -->
+        <svg class="reveal-element-mark" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M32 6v52M9.5 19l45 26M54.5 19l-45 26"/>
+            <path d="M26 12l6 6 6-6M26 52l6-6 6 6M13 28l7-3-2-7M51 36l-7 3 2 7M51 28l-7-3 2-7M13 36l7 3-2 7"/>
+            <polygon points="32,22 40.5,27 40.5,37 32,42 23.5,37 23.5,27" fill="currentColor" fill-opacity="0.16"/>
+          </g>
+        </svg>
+
+        <div class="reveal-stars" id="revealStars" aria-label="Редкость"></div>
+        <h2 class="reveal-title" id="revealTitle"></h2>
+        <div class="reveal-divider" aria-hidden="true">
+          <span></span><i>✦</i><span></span>
+        </div>
+        <p class="reveal-quote" id="revealQuote"></p>
+      </div>
 
       <button id="claimBtn" class="claim-btn" type="button">
         <span>Забрать подарок</span>
