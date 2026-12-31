@@ -308,6 +308,13 @@
       }
     }
 
+    duck(isDucked) {
+      if (!this.ctx || !this.master || !state.soundEnabled) return;
+      const now = this.ctx.currentTime;
+      this.master.gain.cancelScheduledValues(now);
+      this.master.gain.setTargetAtTime(isDucked ? 0.11 : 0.24, now, 0.28);
+    }
+
     playCelesta(freq, t, dur, gainPeak) {
       // Crystal bell-like Genshin celesta (pure fundamental + airy 3rd harmonic sparkle)
       const osc1 = this.ctx.createOscillator();
@@ -415,10 +422,38 @@
 
   const bgm = new GenshinYolochkaBGM();
 
-  class HapticEngine {
+  class HapticAndSfxEngine {
     constructor() {
       this.iosLabel = document.getElementById('iosHapticLabel');
       this.iosSwitch = document.getElementById('iosHapticSwitch');
+    }
+
+    getCtx() {
+      if (!state.soundEnabled) return null;
+      if (!bgm.ctx) bgm.initContext();
+      if (bgm.ctx && bgm.ctx.state === 'suspended') {
+        bgm.ctx.resume().catch(() => {});
+      }
+      return bgm.ctx;
+    }
+
+    tone(freq, startTime, duration, type = 'sine', peakGain = 0.11, endFreq = null) {
+      const ctx = this.getCtx();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, startTime);
+      if (endFreq) {
+        osc.frequency.exponentialRampToValueAtTime(endFreq, startTime + duration);
+      }
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.exponentialRampToValueAtTime(peakGain, startTime + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(startTime);
+      osc.stop(startTime + duration + 0.025);
     }
 
     unlock() {
@@ -429,9 +464,7 @@
       if (!this.iosLabel) return;
       try {
         this.iosLabel.click();
-      } catch (_) {
-        // Ignore on unsupported browsers
-      }
+      } catch (_) {}
     }
 
     vibrate(pattern) {
@@ -439,9 +472,7 @@
         try {
           navigator.vibrate(pattern);
           return;
-        } catch (_) {
-          // Fallback to iOS switch
-        }
+        } catch (_) {}
       }
       this.pulseIOS();
     }
@@ -449,6 +480,11 @@
     playClick() {
       bgm.startIfEnabled();
       this.vibrate(14);
+      const ctx = this.getCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      this.tone(720, now, 0.065, 'triangle', 0.075, 980);
+      this.tone(1440, now + 0.015, 0.055, 'sine', 0.038);
     }
 
     playTick(rarity = 3) {
@@ -457,6 +493,11 @@
           navigator.vibrate(rarity === 5 ? 16 : rarity === 4 ? 11 : 7);
         } catch (_) {}
       }
+      const ctx = this.getCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const base = rarity === 5 ? 1180 : rarity === 4 ? 920 : 690;
+      this.tone(base, now, 0.038, 'triangle', rarity === 5 ? 0.095 : 0.065, base * 0.65);
     }
 
     playLock(isFiveStar) {
@@ -465,14 +506,84 @@
           navigator.vibrate(isFiveStar ? [25, 40, 45] : [20, 35, 25]);
         } catch (_) {}
       }
+      const ctx = this.getCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const notes = isFiveStar ? [523.25, 659.25, 783.99, 1046.5] : [440, 554.37, 659.25];
+      notes.forEach((f, idx) => {
+        this.tone(f, now + idx * 0.055, 0.45, 'triangle', 0.09);
+      });
     }
 
     playWishMeteor(isFiveStar) {
+      bgm.duck(true);
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         try {
           navigator.vibrate(isFiveStar ? [18, 90, 24, 90, 45] : [16, 100, 30]);
         } catch (_) {}
       }
+      const ctx = this.getCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      // 1. Filtered cosmic wind whoosh
+      try {
+        const dur = 2.85;
+        const sr = ctx.sampleRate;
+        const buf = ctx.createBuffer(1, Math.floor(sr * dur), sr);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        const noise = ctx.createBufferSource();
+        noise.buffer = buf;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.Q.setValueAtTime(2.6, now);
+        filter.frequency.setValueAtTime(260, now);
+        filter.frequency.exponentialRampToValueAtTime(1650, now + 1.15);
+        filter.frequency.exponentialRampToValueAtTime(3200, now + 2.25);
+        filter.frequency.exponentialRampToValueAtTime(420, now + dur);
+
+        const nGain = ctx.createGain();
+        nGain.gain.setValueAtTime(0.0001, now);
+        nGain.gain.exponentialRampToValueAtTime(0.06, now + 0.5);
+        nGain.gain.exponentialRampToValueAtTime(isFiveStar ? 0.12 : 0.085, now + 1.2);
+        nGain.gain.exponentialRampToValueAtTime(0.14, now + 2.3);
+        nGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        noise.connect(filter);
+        filter.connect(nGain);
+        nGain.connect(ctx.destination);
+        noise.start(now);
+        noise.stop(now + dur + 0.05);
+      } catch (_) {}
+
+      // 2. Blue sky glide
+      [523.25, 659.25, 783.99, 987.77].forEach((f, i) => {
+        this.tone(f, now + i * 0.18, 0.7, 'sine', 0.048);
+      });
+
+      // 3. Color-Turn Ignition (~1.16s)
+      const ign = now + 1.16;
+      const ignitionArp = isFiveStar
+        ? [523.25, 659.25, 783.99, 987.77, 1174.66, 1318.51, 1567.98, 2093.0]
+        : [440.0, 554.37, 659.25, 880.0, 1108.73, 1318.51];
+      ignitionArp.forEach((f, i) => {
+        this.tone(f, ign + i * 0.095, 0.9, 'sine', isFiveStar ? 0.075 : 0.06);
+        this.tone(f * 2, ign + i * 0.095 + 0.02, 0.45, 'triangle', 0.024);
+      });
+      const pad = isFiveStar ? [261.63, 392.0, 493.88, 587.33] : [220.0, 329.63, 440.0];
+      pad.forEach((f) => this.tone(f, ign + 0.05, 1.35, 'triangle', 0.055));
+
+      // 4. Camera Dive & Supernova Impact (~2.32s)
+      const impact = now + 2.32;
+      this.tone(125, impact, 0.72, 'sine', 0.18, 36);
+      const burstChord = isFiveStar
+        ? [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5, 1318.51]
+        : [293.66, 369.99, 440.0, 587.33, 880.0, 1174.66];
+      burstChord.forEach((f) => {
+        this.tone(f, impact, 1.45, 'triangle', 0.07);
+      });
     }
 
     playReveal(isFiveStar) {
@@ -481,14 +592,60 @@
           navigator.vibrate(isFiveStar ? [30, 50, 30, 50, 70] : [24, 45, 40]);
         } catch (_) {}
       }
+      const ctx = this.getCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      // Silhouette flash resonance
+      this.tone(isFiveStar ? 783.99 : 659.25, now, 0.45, 'sine', 0.068);
+
+      // Color-snap impact chord
+      const snap = now + 0.35;
+      const snapChord = isFiveStar
+        ? [261.63, 392.0, 523.25, 659.25, 987.77, 1567.98]
+        : [220.0, 329.63, 440.0, 554.37, 880.0];
+      snapChord.forEach((f) => this.tone(f, snap, 1.15, 'triangle', 0.068));
+
+      // Per-star ascending harp chimes
+      const starCount = isFiveStar ? 5 : 4;
+      const scale = isFiveStar
+        ? [523.25, 659.25, 783.99, 987.77, 1318.51]
+        : [440.0, 554.37, 659.25, 880.0];
+      for (let i = 0; i < starCount; i++) {
+        const st = now + 0.48 + i * 0.115;
+        this.tone(scale[i], st, 0.72, 'sine', 0.095);
+        this.tone(scale[i] * 2, st + 0.015, 0.38, 'triangle', 0.034);
+      }
+
+      // Final bell chord
+      const finale = now + 0.54 + starCount * 0.115;
+      const chord = isFiveStar
+        ? [261.63, 392.0, 523.25, 659.25, 783.99, 1046.5, 1567.98]
+        : [220.0, 329.63, 440.0, 554.37, 659.25, 1108.73];
+      chord.forEach((f) => this.tone(f, finale, 1.55, 'sine', 0.06));
+
+      // Gently restore BGM volume after the reveal fanfare finishes
+      setTimeout(() => bgm.duck(false), 1850);
     }
 
     playResetChime() {
+      bgm.duck(false);
       this.vibrate([12, 35, 12]);
+      const ctx = this.getCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      this.tone(1174.66, now, 0.22, 'sine', 0.045);
+      this.tone(1567.98, now + 0.08, 0.28, 'sine', 0.045);
     }
 
     playClaimFly() {
+      bgm.duck(false);
       this.vibrate(18);
+      const ctx = this.getCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      this.tone(587.33, now, 0.22, 'sine', 0.075, 1174.66);
+      this.tone(880.0, now + 0.06, 0.26, 'triangle', 0.055, 1318.51);
     }
 
     playSlotLand(isFiveStar) {
@@ -497,22 +654,50 @@
           navigator.vibrate(isFiveStar ? [22, 35, 36] : 22);
         } catch (_) {}
       }
+      const ctx = this.getCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const notes = isFiveStar ? [783.99, 1046.5, 1567.98] : [659.25, 880.0, 1318.51];
+      notes.forEach((f, idx) => {
+        this.tone(f, now + idx * 0.045, 0.44, 'sine', 0.09);
+      });
     }
 
     playTreeFinale() {
+      bgm.duck(true);
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         try {
           navigator.vibrate([22, 60, 22, 60, 55]);
         } catch (_) {}
       }
+      const ctx = this.getCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const arp = [392.0, 493.88, 587.33, 783.99, 987.77, 1174.66, 1567.98];
+      arp.forEach((f, i) => {
+        this.tone(f, now + i * 0.085, 0.95, 'sine', 0.072);
+        this.tone(f * 2, now + i * 0.085 + 0.02, 0.45, 'triangle', 0.025);
+      });
+      const chordTime = now + 0.56;
+      [261.63, 392.0, 523.25, 659.25, 783.99, 1046.5].forEach((f) => {
+        this.tone(f, chordTime, 1.8, 'triangle', 0.066);
+      });
+      setTimeout(() => bgm.duck(false), 2200);
     }
 
     playThankYouSanta() {
+      bgm.duck(false);
       this.vibrate([18, 40, 28]);
+      const ctx = this.getCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
+        this.tone(f, now + i * 0.055, 0.72, 'sine', 0.08);
+      });
     }
   }
 
-  const sfx = new HapticEngine();
+  const sfx = new HapticAndSfxEngine();
 
   /* =========================================================
      4. DOM REFERENCES
