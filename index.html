@@ -246,6 +246,61 @@
     </div>
   </div>
 
+  <!-- Genshin-style Finale Plaque (10s after all 3 prizes opened) -->
+  <div id="treeFinaleModal" class="finale-overlay hidden" role="dialog" aria-modal="true" aria-label="Подарки ждут под ёлочкой">
+    <div class="finale-backdrop"></div>
+    <canvas id="finaleCanvas" aria-hidden="true"></canvas>
+    <div class="finale-beam" aria-hidden="true"></div>
+
+    <div class="finale-plaque" id="finalePlaque">
+      <div class="finale-crest" aria-hidden="true">
+        <div class="finale-crest-ring"></div>
+        <svg viewBox="0 0 80 80" width="66" height="66" class="finale-tree-svg">
+          <defs>
+            <linearGradient id="fTreeGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#6ff2b2"/>
+              <stop offset="100%" stop-color="#196b4e"/>
+            </linearGradient>
+            <linearGradient id="fGoldGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#fff6c4"/>
+              <stop offset="100%" stop-color="#e5a024"/>
+            </linearGradient>
+          </defs>
+          <!-- Glowing 4-point star topper -->
+          <path d="M40 5 L43 14 L52 17 L43 20 L40 29 L37 20 L28 17 L37 14 Z" fill="url(#fGoldGrad)"/>
+          <!-- Stylized Genshin Christmas tree -->
+          <polygon points="40,22 22,42 30,42 18,56 27,56 14,69 66,69 53,56 62,56 50,42 58,42" fill="url(#fTreeGrad)" stroke="#d8ffe8" stroke-width="1.4" stroke-linejoin="round"/>
+          <rect x="35" y="69" width="10" height="7" rx="2" fill="#9c6836"/>
+          <!-- Golden ornaments -->
+          <circle cx="35" cy="40" r="2.6" fill="#ffe27a"/>
+          <circle cx="46" cy="49" r="2.8" fill="#ff7d9c"/>
+          <circle cx="31" cy="57" r="2.8" fill="#7be0ff"/>
+          <circle cx="49" cy="61" r="2.6" fill="#ffe27a"/>
+          <circle cx="40" cy="63" r="2.5" fill="#d99eff"/>
+        </svg>
+      </div>
+
+      <div class="finale-eyebrow">✦ НОВОГОДНЯЯ МОЛИТВА ЗАВЕРШЕНА ✦</div>
+      <h2 class="finale-title">Подарки ждут тебя под ёлочкой</h2>
+
+      <div class="finale-divider" aria-hidden="true">
+        <span></span><i>❄ ✦ ❄</i><span></span>
+      </div>
+
+      <p class="finale-subtitle">
+        Все три звёздных дара открыты! Загляни под ёлочку — Дед Мороз уже всё спрятал и ждёт твою улыбку.
+      </p>
+
+      <div class="finale-gifts-preview" id="finaleGiftsPreview"></div>
+
+      <button id="thanksSantaBtn" class="finale-btn" type="button">
+        <span class="finale-btn-shimmer" aria-hidden="true"></span>
+        <span>Спасибо, Дед!</span>
+        <span class="claim-star">✦</span>
+      </button>
+    </div>
+  </div>
+
   <!-- Pool Details Modal (Genshin Style) -->
   <div id="detailsModal" class="details-overlay hidden" role="dialog" aria-modal="true" aria-label="Детали молитвы">
     <div class="details-sheet">

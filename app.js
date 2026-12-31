@@ -8,7 +8,7 @@
     blanket: {
       id: 'blanket',
       name: 'Тёплый плед, светящийся в темноте',
-      shortName: 'Светящийся плед',
+      shortName: 'Тёплый плед',
       rarity: 4,
       image: 'assets/prize_blanket.jpg',
       emoji: '🌌',
@@ -23,14 +23,14 @@
       emoji: '🍬',
       quote: '«Настоящая новогодняя классика! Целый мешочек самых разных вкусностей — чтобы год был сладким до самого декабря!» — Дед Мороз'
     },
-    headphones: {
-      id: 'headphones',
-      name: 'Беспроводные наушники Anker Soundcore Liberty 5',
-      shortName: 'Anker Liberty 5',
+    surprise: {
+      id: 'surprise',
+      name: 'Маленький сюрприз',
+      shortName: 'Маленький сюрприз',
       rarity: 5,
-      image: 'assets/prize_headphones.jpg',
-      emoji: '🎧',
-      quote: '«ЛЕГЕНДАРНЫЙ 5★ ДРОП! Кристальный звук, тишина шумоподавления и любимая музыка всегда с тобой. С Новым Годом!» — Дед Мороз'
+      image: 'assets/prize_surprise.jpg',
+      emoji: '🎁',
+      quote: '«ЛЕГЕНДАРНЫЙ 5★ СЕКРЕТ! Маленькая коробочка с самым особенным подарком уже спрятана и ждёт, когда ты её найдёшь… С Новым Годом!» — Дед Мороз'
     }
   };
 
@@ -82,7 +82,7 @@
   ];
 
   const ALL_ITEMS = [
-    PRIZES.headphones,
+    PRIZES.surprise,
     PRIZES.blanket,
     PRIZES.sweets,
     ...DECOY_ITEMS
@@ -90,10 +90,10 @@
 
   const DECOY_MAP = Object.fromEntries(DECOY_ITEMS.map((item) => [item.id, item]));
 
-  // Two guaranteed orders; Anker Soundcore Liberty 5 headphones are ALWAYS 3rd (last)
+  // Two guaranteed orders; "Маленький сюрприз" is ALWAYS 3rd (last)
   const PRIZE_ORDERS = [
-    ['blanket', 'sweets', 'headphones'],
-    ['sweets', 'blanket', 'headphones']
+    ['blanket', 'sweets', 'surprise'],
+    ['sweets', 'blanket', 'surprise']
   ];
 
   const SANTA_SPEECHES = {
@@ -106,7 +106,7 @@
   /* =========================================================
      2. PERSISTENT STATE
      ========================================================= */
-  const STORAGE_KEY = 'santa_genshin_roulette_v1';
+  const STORAGE_KEY = 'santa_genshin_roulette_v2';
   const TOTAL_SPINS = 3;
 
   function loadState() {
@@ -122,7 +122,8 @@
           ? parsed.wonIds.filter((id) => Boolean(PRIZES[id])).slice(0, TOTAL_SPINS)
           : [];
         const soundEnabled = parsed.soundEnabled !== false;
-        return { orderVariant, usedSpins, wonIds, soundEnabled };
+        const finaleShown = Boolean(parsed.finaleShown);
+        return { orderVariant, usedSpins, wonIds, soundEnabled, finaleShown };
       }
     } catch (_) {
       // Ignore storage errors (private browsing)
@@ -131,7 +132,8 @@
       orderVariant: 0,
       usedSpins: 0,
       wonIds: [],
-      soundEnabled: true
+      soundEnabled: true,
+      finaleShown: false
     };
   }
 
@@ -149,6 +151,9 @@
   let pendingSlotIndex = -1;
   let activeRevealPrize = null;
   let activeIdleAnim = null;
+  let finaleTimerId = null;
+  let finaleDeferredUntilClose = false;
+  let finaleAnimId = null;
 
   /* =========================================================
      3. WEB AUDIO SYNTHESIZER (iOS Safari Safe)
@@ -340,6 +345,31 @@
         this.tone(f, now + idx * 0.045, 0.42, 'sine', 0.085);
       });
     }
+
+    playTreeFinale() {
+      this.unlock();
+      if (!this.ctx || !state.soundEnabled) return;
+      const now = this.ctx.currentTime;
+      // Magical Genshin Quest Complete harp glissando + festive bell chord
+      const arp = [392.0, 493.88, 587.33, 783.99, 987.77, 1174.66, 1567.98];
+      arp.forEach((f, i) => {
+        this.tone(f, now + i * 0.085, 0.95, 'sine', 0.068);
+        this.tone(f * 2, now + i * 0.085 + 0.02, 0.45, 'triangle', 0.022);
+      });
+      const chordTime = now + 0.56;
+      [261.63, 392.0, 523.25, 659.25, 783.99, 1046.5].forEach((f) => {
+        this.tone(f, chordTime, 1.8, 'triangle', 0.062);
+      });
+    }
+
+    playThankYouSanta() {
+      this.unlock();
+      if (!this.ctx || !state.soundEnabled) return;
+      const now = this.ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
+        this.tone(f, now + i * 0.055, 0.7, 'sine', 0.075);
+      });
+    }
   }
 
   const sfx = new SoundEngine();
@@ -380,6 +410,10 @@
     revealTitle: document.getElementById('revealTitle'),
     revealQuote: document.getElementById('revealQuote'),
     claimBtn: document.getElementById('claimBtn'),
+    treeFinaleModal: document.getElementById('treeFinaleModal'),
+    finaleCanvas: document.getElementById('finaleCanvas'),
+    finaleGiftsPreview: document.getElementById('finaleGiftsPreview'),
+    thanksSantaBtn: document.getElementById('thanksSantaBtn'),
     detailsModal: document.getElementById('detailsModal'),
     detailsBody: document.getElementById('detailsBody'),
     closeDetailsBtn: document.getElementById('closeDetailsBtn')
@@ -572,7 +606,7 @@
     const showcase = shuffleArray([
       DECOY_MAP.cat_rice,
       DECOY_MAP.king_fri,
-      PRIZES.headphones,
+      PRIZES.surprise,
       DECOY_MAP.cat_tygidyk,
       DECOY_MAP.wb_unlim,
       DECOY_MAP.crab_salad,
@@ -645,7 +679,7 @@
         } else if (i === 23) {
           pick = PRIZES.sweets;
         } else if (i === 34) {
-          pick = PRIZES.headphones;
+          pick = PRIZES.surprise;
         } else {
           pick = DECOY_ITEMS[Math.floor(Math.random() * DECOY_ITEMS.length)];
         }
@@ -1714,6 +1748,11 @@
           landedSlotEl.classList.add('slot-just-landed');
           setTimeout(() => landedSlotEl.classList.remove('slot-just-landed'), 720);
         }
+
+        // After all 3 gifts are opened & collected, show the Genshin under-the-tree finale in 10 seconds!
+        if (state.usedSpins >= TOTAL_SPINS && !state.finaleShown) {
+          scheduleTreeFinale(10000);
+        }
       });
       return;
     }
@@ -1725,6 +1764,169 @@
       cancelAnimationFrame(revealAnimId);
       revealAnimId = null;
     }
+
+    if (finaleDeferredUntilClose && state.usedSpins >= TOTAL_SPINS && !state.finaleShown) {
+      finaleDeferredUntilClose = false;
+      scheduleTreeFinale(650);
+    }
+  }
+
+  /* =========================================================
+     8B. GENSHIN UNDER-THE-TREE FINALE (10s AFTER ALL 3 PRIZES)
+     ========================================================= */
+  function cancelTreeFinale() {
+    if (finaleTimerId) {
+      clearTimeout(finaleTimerId);
+      finaleTimerId = null;
+    }
+    finaleDeferredUntilClose = false;
+    els.treeFinaleModal.classList.add('hidden');
+    els.treeFinaleModal.classList.remove('finale-closing');
+    if (finaleAnimId) {
+      cancelAnimationFrame(finaleAnimId);
+      finaleAnimId = null;
+    }
+  }
+
+  function scheduleTreeFinale(delayMs = 10000) {
+    if (finaleTimerId) clearTimeout(finaleTimerId);
+    finaleTimerId = setTimeout(() => {
+      finaleTimerId = null;
+      if (state.usedSpins < TOTAL_SPINS || state.finaleShown) return;
+      // If user is currently inspecting a gift card or details sheet, wait until closed
+      if (!els.revealModal.classList.contains('hidden')) {
+        finaleDeferredUntilClose = true;
+        return;
+      }
+      showTreeFinale();
+    }, delayMs);
+  }
+
+  function startFinaleParticles() {
+    const canvas = els.finaleCanvas;
+    const ctx = canvas.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const goldStar = createStarSprite(34, '#ffe48a');
+    const cryoStar = createStarSprite(28, '#a6e4ff');
+
+    const motes = Array.from({ length: 58 }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      vy: -(Math.random() * 0.65 + 0.25),
+      vx: (Math.random() - 0.5) * 0.4,
+      size: Math.random() * 14 + 6,
+      phase: Math.random() * Math.PI * 2,
+      isGold: Math.random() < 0.72
+    }));
+
+    const bursts = [];
+    // Initial celebratory burst from plaque center
+    for (let i = 0; i < 42; i++) {
+      const a = (Math.PI * 2 * i) / 42 + (Math.random() - 0.5) * 0.2;
+      const spd = Math.random() * 6.5 + 2.5;
+      bursts.push({
+        x: w * 0.5,
+        y: h * 0.5,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        life: 1,
+        size: Math.random() * 18 + 8,
+        isGold: i % 3 !== 0
+      });
+    }
+
+    startFinaleParticles.spawnThanksBurst = () => {
+      for (let i = 0; i < 48; i++) {
+        const a = (Math.PI * 2 * i) / 48 + (Math.random() - 0.5) * 0.25;
+        const spd = Math.random() * 7.5 + 2.8;
+        bursts.push({
+          x: w * 0.5,
+          y: h * 0.65,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd - 1.5,
+          life: 1,
+          size: Math.random() * 18 + 9,
+          isGold: i % 4 !== 0
+        });
+      }
+    };
+
+    function loop() {
+      ctx.clearRect(0, 0, w, h);
+      for (const m of motes) {
+        m.phase += 0.04;
+        m.y += m.vy;
+        m.x += m.vx + Math.sin(m.phase) * 0.35;
+        if (m.y < -18) {
+          m.y = h + 18;
+          m.x = Math.random() * w;
+        }
+        ctx.globalAlpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(m.phase));
+        ctx.drawImage(m.isGold ? goldStar : cryoStar, m.x - m.size / 2, m.y - m.size / 2, m.size, m.size);
+      }
+
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        const b = bursts[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        b.vx *= 0.96;
+        b.vy *= 0.96;
+        b.life -= 0.022;
+        if (b.life <= 0) {
+          bursts.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = b.life;
+        const sz = b.size * (0.5 + b.life * 0.5);
+        ctx.drawImage(b.isGold ? goldStar : cryoStar, b.x - sz / 2, b.y - sz / 2, sz, sz);
+      }
+
+      ctx.globalAlpha = 1;
+      finaleAnimId = requestAnimationFrame(loop);
+    }
+
+    if (finaleAnimId) cancelAnimationFrame(finaleAnimId);
+    finaleAnimId = requestAnimationFrame(loop);
+  }
+
+  function showTreeFinale() {
+    state.finaleShown = true;
+    saveState();
+
+    // Populate the 3 won gift thumbnails on the finale plaque
+    els.finaleGiftsPreview.innerHTML = state.wonIds
+      .map((id) => PRIZES[id])
+      .filter(Boolean)
+      .map(
+        (p) => `<div class="finale-gift-mini rarity-${p.rarity}"><img src="${p.image}" alt="${p.name}" /></div>`
+      )
+      .join('');
+
+    els.treeFinaleModal.classList.remove('hidden', 'finale-closing');
+    startFinaleParticles();
+    sfx.playTreeFinale();
+  }
+
+  function closeTreeFinale() {
+    sfx.playThankYouSanta();
+    if (typeof startFinaleParticles.spawnThanksBurst === 'function') {
+      startFinaleParticles.spawnThanksBurst();
+    }
+    els.treeFinaleModal.classList.add('finale-closing');
+    setTimeout(() => {
+      els.treeFinaleModal.classList.add('hidden');
+      els.treeFinaleModal.classList.remove('finale-closing');
+      if (finaleAnimId) {
+        cancelAnimationFrame(finaleAnimId);
+        finaleAnimId = null;
+      }
+    }, 440);
   }
 
   /* =========================================================
@@ -1822,7 +2024,9 @@
   }
 
   function handleSecretReset() {
-    if (isSpinning) return;
+    if (isSpinning || isClaiming) return;
+
+    cancelTreeFinale();
 
     // Subtle visual confirmation on the corner snowflake only
     els.secretResetBtn.classList.remove('reset-pulse');
@@ -1830,14 +2034,16 @@
     els.secretResetBtn.classList.add('reset-pulse');
     setTimeout(() => els.secretResetBtn.classList.remove('reset-pulse'), 650);
 
-    // Guarantee a DIFFERENT order of the first 2 prizes while keeping headphones ALWAYS 3rd!
+    // Guarantee a DIFFERENT order of the first 2 prizes while keeping "Маленький сюрприз" ALWAYS 3rd!
     state.orderVariant = state.orderVariant === 0 ? 1 : 0;
     state.usedSpins = 0;
     state.wonIds = [];
+    state.finaleShown = false;
+    pendingSlotIndex = -1;
     saveState();
 
     sfx.playResetChime();
-    els.rouletteFrame.classList.remove('lock-4', 'lock-5');
+    els.rouletteFrame.classList.remove('lock-4', 'lock-5', 'suspense-pulse');
     updateStaticUI();
     renderIdleReel();
   }
@@ -1847,6 +2053,7 @@
      ========================================================= */
   els.spinBtn.addEventListener('click', startSpin);
   els.claimBtn.addEventListener('click', closeRevealModal);
+  els.thanksSantaBtn.addEventListener('click', closeTreeFinale);
 
   els.secretResetBtn.addEventListener('click', handleSecretReset);
 
