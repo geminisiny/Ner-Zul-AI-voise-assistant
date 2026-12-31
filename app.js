@@ -515,11 +515,12 @@
     const REEL_LENGTH = 62;
     const WIN_INDEX = 48;
 
-    // Dramatic near-miss neighbors so the player sees tempting & funny items right next to the winner!
+    // Dramatic near-miss neighbors so the player genuinely thinks it will stop on Porsche 911, Left Slipper, etc.!
+    // [WIN-1 (creeping right over this!), WIN+1 (looming right after!), WIN-2, WIN+2]
     const nearMissSets = [
-      [DECOY_MAP.iphone18, DECOY_MAP.grandpa_kiss, DECOY_MAP.ny_mood, DECOY_MAP.watermelon],
-      [DECOY_MAP.bitcoin, DECOY_MAP.liver_pancake, DECOY_MAP.watermelon, DECOY_MAP.ny_mood],
-      [DECOY_MAP.cash200k, DECOY_MAP.grandpa_kiss, DECOY_MAP.iphone18, DECOY_MAP.liver_pancake]
+      [DECOY_MAP.porsche, DECOY_MAP.slipper, DECOY_MAP.ny_mood, DECOY_MAP.iphone18],
+      [DECOY_MAP.slipper, DECOY_MAP.iphone18, DECOY_MAP.bitcoin, DECOY_MAP.liver_pancake],
+      [DECOY_MAP.grandpa_kiss, DECOY_MAP.liver_pancake, DECOY_MAP.cash200k, DECOY_MAP.porsche]
     ];
     const neighbors = nearMissSets[spinNumber] || nearMissSets[0];
 
@@ -606,22 +607,25 @@
 
     const viewportCenter = els.rouletteViewport.clientWidth / 2;
     const startOffset = 0;
-    // Slight realistic landing offset inside winning card (±20px)
-    const jitter = (Math.random() - 0.5) * 38;
-    const targetOffset = winIndex * CARD_STEP + CARD_WIDTH / 2 - viewportCenter + jitter;
+    // Land near the left inner edge of the winning card (18..32px past the border from WIN-1)
+    // so the pointer crawls agonizingly over WIN-1 (e.g. "Porsche 911" / "Один левый тапок")
+    // and barely slips across the border at the very last moment!
+    const edgeOffset = -(26 + Math.random() * 14);
+    const targetOffset = winIndex * CARD_STEP + CARD_WIDTH / 2 - viewportCenter + edgeOffset;
 
-    const DURATION = 4700;
+    const DURATION = 5800;
     const startTime = performance.now();
     let lastPassedIndex = -1;
 
-    function easeOutQuintic(t) {
-      return 1 - Math.pow(1 - t, 4.35);
+    function easeSuspenseOut(t) {
+      // Strong front momentum + agonizing slow crawl across the last 2 cards without ever stalling
+      return 0.80 * (1 - Math.pow(1 - t, 4.9)) + 0.20 * (1 - Math.pow(1 - t, 2.25));
     }
 
     function animateSpin(now) {
       const elapsed = now - startTime;
       const progress = Math.min(1, elapsed / DURATION);
-      const eased = easeOutQuintic(progress);
+      const eased = easeSuspenseOut(progress);
       const currentX = startOffset + (targetOffset - startOffset) * eased;
 
       els.rouletteTrack.style.transform = `translate3d(${-currentX}px, 0, 0)`;
