@@ -156,8 +156,265 @@
   let finaleAnimId = null;
 
   /* =========================================================
-     3. HAPTIC ENGINE (iOS Taptic Switch + Android Vibrate, No Sound)
+     3. HAPTIC ENGINE + GENSHIN-STYLE "В ЛЕСУ РОДИЛАСЬ ЁЛОЧКА" BGM
      ========================================================= */
+  class GenshinYolochkaBGM {
+    constructor() {
+      this.ctx = null;
+      this.master = null;
+      this.reverbIn = null;
+      this.isPlaying = false;
+      this.timerId = null;
+      this.stepIndex = 0;
+      this.nextNoteTime = 0;
+      this.variation = 0; // Alternates gentle celesta & higher music-box sparkle chorus
+
+      // Exact C-major frequencies
+      this.N = {
+        C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94,
+        C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+        C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00, B5: 987.77,
+        C6: 1046.50, D6: 1174.66, E6: 1318.51, F6: 1396.91, G6: 1567.98, A6: 1760.00
+      };
+
+      // Step = 1 eighth note (dreamy Dragonspine tempo ~82 BPM -> 0.365s per eighth)
+      this.STEP_SEC = 0.365;
+
+      // Full verse of "В лесу родилась ёлочка" (48 eighth-note steps: A - B - C - D - C - D)
+      // Each step: { m: melody note or null, h: harp arpeggio note or null, pad: chord array or null }
+      this.score = [
+        // 1. В ле-су ро-ди-лась ё-лоч-ка (G4 E5 E5 D5 | E5 C5 G4 G4)
+        { m: 'G4', h: 'C4', pad: ['C3', 'G3', 'B3', 'E4'] },
+        { m: 'E5', h: 'G4' },
+        { m: 'E5', h: 'B4' },
+        { m: 'D5', h: 'G4' },
+        { m: 'E5', h: 'C4', pad: ['A3', 'E4', 'G4', 'B4'] },
+        { m: 'C5', h: 'E4' },
+        { m: 'G4', h: 'G4' },
+        { m: 'G4', h: 'C5' },
+
+        // 2. В ле-су о-на рос-ла (G4 E5 E5 F5 | D5 G5---)
+        { m: 'G4', h: 'C4', pad: ['C3', 'G3', 'D4', 'E4'] },
+        { m: 'E5', h: 'G4' },
+        { m: 'E5', h: 'C5' },
+        { m: 'F5', h: 'A4' },
+        { m: 'D5', h: 'G3', pad: ['G3', 'D4', 'A4', 'B4'] },
+        { m: 'G5', h: 'D4' },
+        { m: null, h: 'G4' },
+        { m: null, h: 'B4' },
+
+        // 3. Зи-мой и ле-том строй-на-я (G5 A5 A5 F5 | F5 E5 D5 C5)
+        { m: 'G5', h: 'F3', pad: ['F3', 'C4', 'E4', 'A4'] },
+        { m: 'A5', h: 'C4' },
+        { m: 'A5', h: 'F4' },
+        { m: 'F5', h: 'A4' },
+        { m: 'F5', h: 'D3', pad: ['D3', 'A3', 'C4', 'F4'] },
+        { m: 'E5', h: 'G3', pad: ['G3', 'D4', 'F4', 'B4'] },
+        { m: 'D5', h: 'D4' },
+        { m: 'C5', h: 'G4' },
+
+        // 4. Зе-лё-на-я бы-ла (G4 E5 E5 D5 | E5 C5---)
+        { m: 'G4', h: 'C3', pad: ['C3', 'G3', 'B3', 'E4'] },
+        { m: 'E5', h: 'G3' },
+        { m: 'E5', h: 'D4' },
+        { m: 'D5', h: 'G4' },
+        { m: 'E5', h: 'G3', pad: ['G3', 'D4', 'F4', 'B4'] },
+        { m: 'C5', h: 'C4', pad: ['C3', 'G3', 'D4', 'E4'] },
+        { m: null, h: 'G4' },
+        { m: null, h: 'D5' },
+
+        // 5. Repeat: Зи-мой и ле-том строй-на-я (ethereal Dragonspine celesta echo!)
+        { m: 'G5', h: 'F3', pad: ['F3', 'C4', 'E4', 'A4'] },
+        { m: 'A5', h: 'C4' },
+        { m: 'A5', h: 'A4' },
+        { m: 'F5', h: 'C5' },
+        { m: 'F5', h: 'D3', pad: ['D3', 'A3', 'E4', 'F4'] },
+        { m: 'E5', h: 'G3', pad: ['G3', 'D4', 'F4', 'A4'] },
+        { m: 'D5', h: 'B4' },
+        { m: 'C5', h: 'G4' },
+
+        // 6. Repeat: Зе-лё-на-я бы-ла + dreamy snowy breathing bar
+        { m: 'G4', h: 'A3', pad: ['A3', 'E4', 'G4', 'B4'] },
+        { m: 'E5', h: 'E4' },
+        { m: 'E5', h: 'G4' },
+        { m: 'D5', h: 'B4' },
+        { m: 'E5', h: 'G3', pad: ['G3', 'D4', 'F4', 'B4'] },
+        { m: 'C5', h: 'C4', pad: ['C3', 'G3', 'D4', 'E4'] },
+        { m: null, h: 'G4' },
+        { m: null, h: 'E5' },
+        { m: null, h: 'G5' },
+        { m: null, h: null }
+      ];
+    }
+
+    initContext() {
+      if (this.ctx) return true;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return false;
+      this.ctx = new AudioCtx();
+
+      // Master soft background volume (quiet & cozy!)
+      this.master = this.ctx.createGain();
+      this.master.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+      this.master.connect(this.ctx.destination);
+
+      // Gentle Dragonspine echo/reverb feedback loop (low-CPU, dreamy winter atmosphere)
+      const delay = this.ctx.createDelay(1.0);
+      delay.delayTime.value = 0.36;
+      const fb = this.ctx.createGain();
+      fb.gain.value = 0.34;
+      const damp = this.ctx.createBiquadFilter();
+      damp.type = 'lowpass';
+      damp.frequency.value = 1750;
+      const wet = this.ctx.createGain();
+      wet.gain.value = 0.42;
+
+      this.reverbIn = this.ctx.createGain();
+      this.reverbIn.gain.value = 1.0;
+      this.reverbIn.connect(this.master);
+      this.reverbIn.connect(delay);
+      delay.connect(damp);
+      damp.connect(fb);
+      fb.connect(delay);
+      damp.connect(wet);
+      wet.connect(this.master);
+      return true;
+    }
+
+    startIfEnabled() {
+      if (!state.soundEnabled) return;
+      if (!this.initContext()) return;
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      const now = this.ctx.currentTime;
+      // Smooth cozy fade-in to quiet ambient level
+      this.master.gain.cancelScheduledValues(now);
+      this.master.gain.setTargetAtTime(0.24, now, 0.55);
+
+      if (this.isPlaying) return;
+      this.isPlaying = true;
+      this.nextNoteTime = now + 0.08;
+      this.timerId = setInterval(() => this.scheduler(), 90);
+    }
+
+    setEnabled(enabled) {
+      if (enabled) {
+        this.startIfEnabled();
+      } else if (this.ctx && this.master) {
+        const now = this.ctx.currentTime;
+        this.master.gain.cancelScheduledValues(now);
+        this.master.gain.setTargetAtTime(0.0001, now, 0.18);
+      }
+    }
+
+    playCelesta(freq, t, dur, gainPeak) {
+      // Crystal bell-like Genshin celesta (pure fundamental + airy 3rd harmonic sparkle)
+      const osc1 = this.ctx.createOscillator();
+      const g1 = this.ctx.createGain();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, t);
+      g1.gain.setValueAtTime(0.0001, t);
+      g1.gain.exponentialRampToValueAtTime(gainPeak, t + 0.014);
+      g1.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc1.connect(g1);
+      g1.connect(this.reverbIn);
+      osc1.start(t);
+      osc1.stop(t + dur + 0.04);
+
+      // Glassy overtone bell shimmer
+      const osc2 = this.ctx.createOscillator();
+      const g2 = this.ctx.createGain();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(freq * 2, t);
+      g2.gain.setValueAtTime(0.0001, t);
+      g2.gain.exponentialRampToValueAtTime(gainPeak * 0.22, t + 0.01);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.42);
+      osc2.connect(g2);
+      g2.connect(this.reverbIn);
+      osc2.start(t);
+      osc2.stop(t + dur * 0.46);
+    }
+
+    playHarp(freq, t) {
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1600, t);
+      filter.frequency.exponentialRampToValueAtTime(480, t + 1.1);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.068, t + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.25);
+      osc.connect(filter);
+      filter.connect(g);
+      g.connect(this.reverbIn);
+      osc.start(t);
+      osc.stop(t + 1.3);
+    }
+
+    playStringsPad(notes, t, dur) {
+      notes.forEach((n) => {
+        const freq = this.N[n];
+        if (!freq) return;
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        filter.type = 'lowpass';
+        filter.frequency.value = 900;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.036, t + 0.48);
+        g.gain.linearRampToValueAtTime(0.024, t + dur - 0.35);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.25);
+        osc.connect(filter);
+        filter.connect(g);
+        g.connect(this.reverbIn);
+        osc.start(t);
+        osc.stop(t + dur + 0.3);
+      });
+    }
+
+    scheduler() {
+      if (!this.ctx || !state.soundEnabled || document.hidden) return;
+      if (this.nextNoteTime < this.ctx.currentTime - 0.5) {
+        this.nextNoteTime = this.ctx.currentTime + 0.08;
+      }
+      while (this.nextNoteTime < this.ctx.currentTime + 0.25) {
+        const step = this.score[this.stepIndex];
+        const t = this.nextNoteTime;
+
+        if (step.pad) {
+          this.playStringsPad(step.pad, t, this.STEP_SEC * 4.2);
+        }
+        if (step.h && this.N[step.h]) {
+          this.playHarp(this.N[step.h], t);
+        }
+        if (step.m && this.N[step.m]) {
+          const baseFreq = this.N[step.m];
+          // On alternate loops or repeat chorus (step >= 32), add delicate high music-box sparkle!
+          const octMult = (this.variation % 2 === 1 && this.stepIndex >= 32) ? 2 : 1;
+          this.playCelesta(baseFreq * octMult, t, 1.45, octMult === 2 ? 0.085 : 0.13);
+          if (this.stepIndex >= 32 && octMult === 1) {
+            this.playCelesta(baseFreq * 2, t + 0.012, 0.9, 0.032);
+          }
+        }
+
+        this.nextNoteTime += this.STEP_SEC;
+        this.stepIndex += 1;
+        if (this.stepIndex >= this.score.length) {
+          this.stepIndex = 0;
+          this.variation += 1;
+        }
+      }
+    }
+  }
+
+  const bgm = new GenshinYolochkaBGM();
+
   class HapticEngine {
     constructor() {
       this.iosLabel = document.getElementById('iosHapticLabel');
@@ -165,11 +422,11 @@
     }
 
     unlock() {
-      // No audio context needed
+      bgm.startIfEnabled();
     }
 
     pulseIOS() {
-      if (!state.soundEnabled || !this.iosLabel) return;
+      if (!this.iosLabel) return;
       try {
         this.iosLabel.click();
       } catch (_) {
@@ -178,7 +435,6 @@
     }
 
     vibrate(pattern) {
-      if (!state.soundEnabled) return;
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         try {
           navigator.vibrate(pattern);
@@ -191,12 +447,11 @@
     }
 
     playClick() {
+      bgm.startIfEnabled();
       this.vibrate(14);
     }
 
     playTick(rarity = 3) {
-      // Subtle vibration ticks on Android (iOS only triggers Taptic on direct taps)
-      if (!state.soundEnabled) return;
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         try {
           navigator.vibrate(rarity === 5 ? 16 : rarity === 4 ? 11 : 7);
@@ -205,7 +460,6 @@
     }
 
     playLock(isFiveStar) {
-      if (!state.soundEnabled) return;
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         try {
           navigator.vibrate(isFiveStar ? [25, 40, 45] : [20, 35, 25]);
@@ -214,7 +468,6 @@
     }
 
     playWishMeteor(isFiveStar) {
-      if (!state.soundEnabled) return;
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         try {
           navigator.vibrate(isFiveStar ? [18, 90, 24, 90, 45] : [16, 100, 30]);
@@ -223,7 +476,6 @@
     }
 
     playReveal(isFiveStar) {
-      if (!state.soundEnabled) return;
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         try {
           navigator.vibrate(isFiveStar ? [30, 50, 30, 50, 70] : [24, 45, 40]);
@@ -240,7 +492,6 @@
     }
 
     playSlotLand(isFiveStar) {
-      if (!state.soundEnabled) return;
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         try {
           navigator.vibrate(isFiveStar ? [22, 35, 36] : 22);
@@ -249,7 +500,6 @@
     }
 
     playTreeFinale() {
-      if (!state.soundEnabled) return;
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         try {
           navigator.vibrate([22, 60, 22, 60, 55]);
@@ -2017,7 +2267,26 @@
     state.soundEnabled = !state.soundEnabled;
     saveState();
     updateSoundUI();
-    if (state.soundEnabled) sfx.playClick();
+    bgm.setEnabled(state.soundEnabled);
+    sfx.vibrate(14);
+  });
+
+  // Auto-start gentle Genshin "В лесу родилась ёлочка" BGM on the very first tap anywhere (iOS Safari safe!)
+  const firstInteractionUnlock = () => {
+    bgm.startIfEnabled();
+    document.removeEventListener('pointerdown', firstInteractionUnlock);
+    document.removeEventListener('touchstart', firstInteractionUnlock);
+  };
+  document.addEventListener('pointerdown', firstInteractionUnlock, { passive: true });
+  document.addEventListener('touchstart', firstInteractionUnlock, { passive: true });
+
+  // Pause gently if the phone screen locks / tab switches away
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      bgm.setEnabled(false);
+    } else if (state.soundEnabled) {
+      bgm.setEnabled(true);
+    }
   });
 
   els.detailsBtn.addEventListener('click', () => {
