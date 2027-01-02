@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <!-- Layer 1: Cozy snowfall & warm fairy lights -->
@@ -95,7 +95,7 @@
 
         <div class="story-card">
           <h2 class="big-title">Как тебя зовут, внученька?</h2>
-          <p class="big-speech">Напиши или скажи вслух:</p>
+          <p class="big-speech">Напиши своё имя:</p>
 
           <form id="nameForm" class="big-form" autocomplete="off">
             <input
@@ -106,16 +106,6 @@
               autocapitalize="words"
               enterkeyhint="go"
             />
-
-            <button id="nameVoiceBtn" class="voice-mega-btn" type="button">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
-                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-                <line x1="12" y1="19" x2="12" y2="23"/>
-                <line x1="8" y1="23" x2="16" y2="23"/>
-              </svg>
-              <span id="nameVoiceText">Сказать голосом</span>
-            </button>
 
             <div id="nameFeedback" class="big-feedback" aria-live="polite"></div>
 
@@ -128,50 +118,7 @@
       </div>
     </section>
 
-    <!-- SLIDE 2: Ask Surname -->
-    <section class="slide" data-slide="askSurname">
-      <div class="slide-body">
-        <div class="mini-santa-badge">
-          <img src="assets/santa_classic.jpg" alt="Дед Мороз" class="mini-santa-avatar" draggable="false" />
-          <span>Проверка списка</span>
-        </div>
-
-        <div class="story-card">
-          <h2 class="big-title" id="surnameGreeting">Ах, Лена! Имя знакомое!</h2>
-          <p class="big-speech">А какая фамилия, внученька? Чтобы не&nbsp;ошибиться!</p>
-
-          <form id="surnameForm" class="big-form" autocomplete="off">
-            <input
-              id="surnameInput"
-              class="mega-input"
-              type="text"
-              placeholder="Твоя фамилия..."
-              autocapitalize="words"
-              enterkeyhint="go"
-            />
-
-            <button id="surnameVoiceBtn" class="voice-mega-btn" type="button">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
-                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-                <line x1="12" y1="19" x2="12" y2="23"/>
-                <line x1="8" y1="23" x2="16" y2="23"/>
-              </svg>
-              <span id="surnameVoiceText">Сказать голосом</span>
-            </button>
-
-            <div id="surnameFeedback" class="big-feedback" aria-live="polite"></div>
-
-            <button class="mega-btn" type="submit">
-              <span class="btn-shimmer" aria-hidden="true"></span>
-              <span>Подтвердить →</span>
-            </button>
-          </form>
-        </div>
-      </div>
-    </section>
-
-    <!-- SLIDE 3: Magic Sack Intro -->
+    <!-- SLIDE 2: Magic Sack Intro -->
     <section class="slide" data-slide="sackIntro" data-tap-action="rummage1">
       <div class="slide-body">
         <div class="sack-theater">
@@ -181,7 +128,7 @@
 
         <div class="story-card">
           <div class="story-tag">✨ ВОЛШЕБНЫЙ МЕШОК ✨</div>
-          <h2 class="big-title">Нашёл тебя в списке!</h2>
+          <h2 class="big-title" id="sackGreeting">Нашёл тебя в списке!</h2>
           <p class="big-speech">
             Сейчас достану твой новогодний подарок, внученька!
           </p>
@@ -362,6 +309,6 @@
     <input id="iosHapticSwitch" type="checkbox" switch />
   </label>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

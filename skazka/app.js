@@ -2,39 +2,14 @@
   'use strict';
 
   /* =========================================================
-     1. STATE & INSTANT SURNAME CHECK (NO PLAINTEXT IN CODE)
+     1. STATE & NAME CHECK
      ========================================================= */
-  const STORAGE_KEY = 'ded_moroz_skazka_v5';
-  const SURNAME_HASH = '5b746212'; // FNV-1a hash of normalized surname
+  const STORAGE_KEY = 'ded_moroz_skazka_v6';
 
   const VALID_NAME_TOKENS = [
     'лена', 'елена', 'леночка', 'ленуся', 'ленуля', 'ленок',
     'ленчик', 'ленуська', 'еленка', 'ленулька', 'алёна', 'алена', 'алёнка', 'аленка'
   ];
-
-  function fnv1aHex(str) {
-    let h = 0x811c9dc5;
-    for (let i = 0; i < str.length; i++) {
-      h ^= str.charCodeAt(i);
-      h = Math.imul(h, 0x01000193) >>> 0;
-    }
-    return h.toString(16).padStart(8, '0');
-  }
-
-  function matchSurname(rawText) {
-    const clean = rawText
-      .toLowerCase()
-      .replace(/ё/g, 'е')
-      .replace(/[^а-яa-z\s-]/g, ' ')
-      .trim();
-    if (!clean) return false;
-    const words = clean.split(/\s+/).filter(Boolean);
-    const candidates = new Set([clean, ...words]);
-    for (const c of candidates) {
-      if (fnv1aHex(c) === SURNAME_HASH) return true;
-    }
-    return false;
-  }
 
   function loadState() {
     try {
@@ -64,12 +39,8 @@
   let farewellTimerId = null;
   let farewellSurpriseReady = false;
 
-  // Slides where voice input can be used — keep AudioContext completely OFF here so iOS microphone works 100%!
-  const VOICE_SLIDES = new Set(['welcome', 'askName', 'askSurname']);
-
   /* =========================================================
      2. COZY CLASSIC MUSIC-BOX "В ЛЕСУ РОДИЛАСЬ ЁЛОЧКА" + SFX
-     (Starts ONLY after greeting slides so iOS Safari mic is never blocked!)
      ========================================================= */
   class ClassicYolochkaAudio {
     constructor() {
@@ -213,7 +184,6 @@
 
     setEnabled(enabled) {
       if (enabled) {
-        if (VOICE_SLIDES.has(currentSlide)) return; // keep mic session clean during greeting
         if (this.isPlaying && this.ctx) {
           if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
           this.rampMaster(0.22, 2400, true);
@@ -313,7 +283,7 @@
     }
 
     sfxTone(freq, start, dur, type = 'sine', peak = 0.09, endFreq = null) {
-      if (!state.musicEnabled || VOICE_SLIDES.has(currentSlide)) return;
+      if (!state.musicEnabled) return;
       if (!this.ctx) this.initCtx();
       if (!this.ctx) return;
       if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
@@ -333,7 +303,6 @@
 
     playTap() {
       this.vibrate(14);
-      if (VOICE_SLIDES.has(currentSlide)) return;
       this.startIfEnabled();
       if (!state.musicEnabled || !this.ctx) return;
       const now = this.ctx.currentTime;
@@ -342,7 +311,6 @@
 
     playPageTurn() {
       this.vibrate(16);
-      if (VOICE_SLIDES.has(currentSlide)) return;
       this.startIfEnabled();
       if (!state.musicEnabled || !this.ctx) return;
       const now = this.ctx.currentTime;
@@ -351,7 +319,7 @@
     }
 
     playSleighBells() {
-      if (!state.musicEnabled || VOICE_SLIDES.has(currentSlide)) return;
+      if (!state.musicEnabled) return;
       if (!this.ctx) this.initCtx();
       if (!this.ctx) return;
       const now = this.ctx.currentTime;
@@ -673,16 +641,8 @@
 
     nameForm: document.getElementById('nameForm'),
     nameInput: document.getElementById('nameInput'),
-    nameVoiceBtn: document.getElementById('nameVoiceBtn'),
-    nameVoiceText: document.getElementById('nameVoiceText'),
     nameFeedback: document.getElementById('nameFeedback'),
-
-    surnameGreeting: document.getElementById('surnameGreeting'),
-    surnameForm: document.getElementById('surnameForm'),
-    surnameInput: document.getElementById('surnameInput'),
-    surnameVoiceBtn: document.getElementById('surnameVoiceBtn'),
-    surnameVoiceText: document.getElementById('surnameVoiceText'),
-    surnameFeedback: document.getElementById('surnameFeedback'),
+    sackGreeting: document.getElementById('sackGreeting'),
 
     rummageText: document.getElementById('rummageText'),
     rummageStage: document.getElementById('rummageStage'),
@@ -746,10 +706,10 @@
       saveState();
     }
 
-    if (slideName === 'askSurname') {
-      els.surnameGreeting.textContent = `Ах, ${state.displayName}! Имя знакомое!`;
-    } else if (slideName === 'sackIntro') {
-      // Greeting & voice input are done -> start the cozy music-box with smooth 3s fade-in!
+    if (slideName === 'sackIntro') {
+      if (els.sackGreeting) {
+        els.sackGreeting.textContent = `Ах, ${state.displayName}! Нашёл тебя в списке!`;
+      }
       sfx.startIfEnabled();
     } else if (slideName === 'farewell') {
       setupFarewellSurprise();
@@ -874,146 +834,8 @@
   }
 
   /* =========================================================
-     6. VOICE INPUT (Zero AudioContext conflict on iOS Safari!)
+     6. NAME CHECK
      ========================================================= */
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let activeRecognizer = null;
-  let voiceSilenceTimer = null;
-  let voiceHandled = false;
-
-  // If browser lacks Web Speech API (e.g. Telegram/Chrome on iOS), turn voice button into helpful keyboard-dictation trigger!
-  if (!SpeechRecognition) {
-    els.nameVoiceText.textContent = 'Диктовать с клавиатуры 🎙';
-    els.surnameVoiceText.textContent = 'Диктовать с клавиатуры 🎙';
-  }
-
-  function stopVoiceIfActive() {
-    if (voiceSilenceTimer) {
-      clearTimeout(voiceSilenceTimer);
-      voiceSilenceTimer = null;
-    }
-    if (activeRecognizer) {
-      try { activeRecognizer.stop(); } catch (_) {}
-    }
-  }
-
-  function startVoiceFor(mode) {
-    const isName = mode === 'name';
-    const btn = isName ? els.nameVoiceBtn : els.surnameVoiceBtn;
-    const label = isName ? els.nameVoiceText : els.surnameVoiceText;
-    const input = isName ? els.nameInput : els.surnameInput;
-    const fb = isName ? els.nameFeedback : els.surnameFeedback;
-
-    if (activeRecognizer) {
-      stopVoiceIfActive();
-      return;
-    }
-
-    if (!SpeechRecognition) {
-      fb.classList.remove('is-success');
-      fb.textContent = 'Нажми значок микрофона 🎙 справа внизу на клавиатуре!';
-      input.focus();
-      return;
-    }
-
-    voiceHandled = false;
-    const rec = new SpeechRecognition();
-    rec.lang = 'ru-RU';
-    rec.continuous = false;
-    rec.interimResults = true;
-    rec.maxAlternatives = 3;
-    activeRecognizer = rec;
-
-    let latestTranscript = '';
-
-    btn.classList.add('listening');
-    label.textContent = 'Слушаю… говори!';
-    fb.classList.remove('is-success');
-    fb.textContent = isName ? 'Скажи своё имя вслух…' : 'Скажи свою фамилию вслух…';
-
-    const finishWithTranscript = (text) => {
-      if (voiceHandled) return;
-      const cleanTxt = (text || '').trim();
-      if (!cleanTxt) return;
-      voiceHandled = true;
-      if (voiceSilenceTimer) { clearTimeout(voiceSilenceTimer); voiceSilenceTimer = null; }
-      setTimeout(() => { try { rec.stop(); } catch (_) {} }, 60);
-      input.value = cleanTxt;
-      fb.classList.add('is-success');
-      fb.textContent = `Услышал: «${cleanTxt}»`;
-      setTimeout(() => {
-        if (isName) handleNameSubmit();
-        else handleSurnameSubmit();
-      }, 320);
-    };
-
-    rec.onresult = (event) => {
-      let combined = '';
-      let hasFinal = false;
-      for (let i = 0; i < event.results.length; i++) {
-        combined += event.results[i][0].transcript + ' ';
-        if (event.results[i].isFinal) hasFinal = true;
-      }
-      latestTranscript = combined.trim();
-      if (!latestTranscript) return;
-
-      input.value = latestTranscript;
-      fb.classList.add('is-success');
-      fb.textContent = `Слышу: «${latestTranscript}»`;
-
-      if (isName && matchNameVariant(latestTranscript)) {
-        finishWithTranscript(latestTranscript);
-        return;
-      }
-      if (!isName && matchSurname(latestTranscript)) {
-        finishWithTranscript(latestTranscript);
-        return;
-      }
-      if (hasFinal) {
-        finishWithTranscript(latestTranscript);
-        return;
-      }
-
-      if (voiceSilenceTimer) clearTimeout(voiceSilenceTimer);
-      voiceSilenceTimer = setTimeout(() => finishWithTranscript(latestTranscript), 1100);
-    };
-
-    rec.onerror = (err) => {
-      const code = err && err.error ? err.error : 'error';
-      fb.classList.remove('is-success');
-      if (code === 'no-speech') {
-        fb.textContent = 'Не услышал голоса — нажми ещё раз и скажи погромче!';
-      } else if (code === 'not-allowed' || code === 'service-not-allowed') {
-        fb.textContent = 'Разреши микрофон или нажми 🎙 внизу на клавиатуре!';
-        input.focus();
-      } else {
-        fb.textContent = `Нажми 🎙 внизу на клавиатуре или напиши! (${code})`;
-        input.focus();
-      }
-    };
-
-    rec.onend = () => {
-      if (voiceSilenceTimer) { clearTimeout(voiceSilenceTimer); voiceSilenceTimer = null; }
-      activeRecognizer = null;
-      btn.classList.remove('listening');
-      label.textContent = SpeechRecognition ? 'Сказать голосом' : 'Диктовать с клавиатуры 🎙';
-      if (!voiceHandled && latestTranscript) {
-        finishWithTranscript(latestTranscript);
-      }
-    };
-
-    try {
-      rec.start();
-    } catch (_) {
-      activeRecognizer = null;
-      btn.classList.remove('listening');
-      label.textContent = 'Сказать голосом';
-      fb.classList.remove('is-success');
-      fb.textContent = 'Нажми 🎙 внизу на клавиатуре или напиши буквами!';
-      input.focus();
-    }
-  }
-
   function matchNameVariant(rawText) {
     const clean = rawText
       .toLowerCase()
@@ -1031,12 +853,11 @@
 
   function handleNameSubmit(e) {
     if (e) e.preventDefault();
-    stopVoiceIfActive();
     sfx.vibrate(14);
     const val = els.nameInput.value.trim();
     if (!val) {
       els.nameFeedback.classList.remove('is-success');
-      els.nameFeedback.textContent = 'Напиши или скажи своё имя, внученька!';
+      els.nameFeedback.textContent = 'Напиши своё имя, внученька!';
       return;
     }
 
@@ -1052,32 +873,9 @@
     els.nameFeedback.classList.add('is-success');
     els.nameFeedback.textContent = `Здравствуй, ${matched}!`;
     fx.burstTap(fx.w / 2, fx.h * 0.45);
-    setTimeout(() => goToSlide('askSurname', true), 400);
-  }
-
-  function handleSurnameSubmit(e) {
-    if (e) e.preventDefault();
-    stopVoiceIfActive();
-    sfx.vibrate(14);
-    const val = els.surnameInput.value.trim();
-    if (!val) {
-      els.surnameFeedback.classList.remove('is-success');
-      els.surnameFeedback.textContent = 'Напиши или скажи свою фамилию, внученька!';
-      return;
-    }
-
-    if (!matchSurname(val)) {
-      els.surnameFeedback.classList.remove('is-success');
-      els.surnameFeedback.textContent = 'Ой, с такой фамилией в списке нет… Проверь ещё разок, внученька!';
-      return;
-    }
-
-    els.surnameFeedback.classList.add('is-success');
-    els.surnameFeedback.textContent = 'Вот ты где в моём списке, внученька!';
-    fx.burstTap(fx.w / 2, fx.h * 0.45);
-    // Start cozy music & celebration right as we transition into the Magic Sack!
-    goToSlide('sackIntro', true);
+    sfx.startIfEnabled();
     sfx.playGrandFanfare();
+    setTimeout(() => goToSlide('sackIntro', true), 400);
   }
 
   /* =========================================================
@@ -1090,7 +888,7 @@
 
   function executeAction(action) {
     if (action === 'go-askName') {
-      sfx.vibrate(16);
+      sfx.playPageTurn();
       goToSlide('askName', true);
     } else if (action === 'go-farewell') {
       sfx.playPageTurn();
@@ -1107,11 +905,9 @@
     }
   }
 
-  // Tap sparkles everywhere (AudioContext only initializes after greeting slides!)
+  // Tap sparkles everywhere
   document.addEventListener('pointerdown', (e) => {
-    if (!VOICE_SLIDES.has(currentSlide)) {
-      sfx.startIfEnabled();
-    }
+    sfx.startIfEnabled();
     fx.burstTap(e.clientX, e.clientY);
   }, { passive: true });
 
@@ -1142,9 +938,6 @@
   });
 
   els.nameForm.addEventListener('submit', handleNameSubmit);
-  els.surnameForm.addEventListener('submit', handleSurnameSubmit);
-  els.nameVoiceBtn.addEventListener('click', () => startVoiceFor('name'));
-  els.surnameVoiceBtn.addEventListener('click', () => startVoiceFor('surname'));
 
   // Celebratory sound + fireworks when tapping the native PDF link (NEVER preventDefault!)
   els.downloadPdfBtn.addEventListener('click', () => {
@@ -1162,7 +955,6 @@
 
   els.secretResetBtn.addEventListener('click', () => {
     clearActiveTimers();
-    stopVoiceIfActive();
     sfx.stopForReset();
     isTransitioning = false;
 
@@ -1177,8 +969,6 @@
 
     els.nameInput.value = '';
     els.nameFeedback.textContent = '';
-    els.surnameInput.value = '';
-    els.surnameFeedback.textContent = '';
     sfx.vibrate(18);
 
     goToSlide('welcome', true);
@@ -1186,7 +976,7 @@
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) sfx.setEnabled(false);
-    else if (state.musicEnabled && !VOICE_SLIDES.has(currentSlide)) sfx.setEnabled(true);
+    else if (state.musicEnabled) sfx.setEnabled(true);
   });
 
   ['assets/santa_classic.jpg', 'assets/santa_sack.jpg', 'assets/decoy_borscht.jpg', 'assets/ticket_piknik.jpg']
@@ -1194,7 +984,7 @@
 
   updateMusicUI();
 
-  const validSlides = new Set(['welcome', 'askName', 'askSurname', 'sackIntro', 'decoy', 'ticket1', 'farewell', 'finale']);
+  const validSlides = new Set(['welcome', 'askName', 'sackIntro', 'decoy', 'ticket1', 'farewell', 'finale']);
   const startSlide = validSlides.has(state.slide) ? state.slide : 'welcome';
   goToSlide(startSlide, false);
 })();
