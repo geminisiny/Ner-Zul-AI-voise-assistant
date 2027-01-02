@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
   <!-- Layer 1: Cozy snowfall & warm fairy lights -->
@@ -276,26 +276,18 @@
       </div>
     </section>
 
-    <!-- SLIDE 6: REAL GIFT — Ticket 1 (compact, ultra-readable, zero scroll!) -->
+    <!-- SLIDE 6: REAL GIFT — Ticket 1 (simple, big, clean!) -->
     <section class="slide" data-slide="ticket1" data-tap-next="farewell">
       <div class="slide-body">
-        <div class="reveal-showcase showcase-ticket">
+        <div class="reveal-showcase">
           <div class="reveal-halo halo-gold"></div>
-          <img src="assets/ticket_piknik.jpg" alt="Подарок" class="reveal-big-img anim-pop-gold" draggable="false" />
+          <img src="assets/ticket_piknik.jpg" alt="Билет на концерт" class="reveal-big-img anim-pop-gold" draggable="false" />
         </div>
 
-        <div class="story-card card-gold card-compact">
+        <div class="story-card card-gold">
           <div class="story-tag tag-gold">✨ ТВОЙ ПОДАРОК! ✨</div>
-          <h2 class="big-title gold-text title-compact">Билет на «Пикник»!</h2>
-
-          <div class="ticket-info-big">
-            <div class="ti-title">Пикник. Вечное движение.</div>
-            <div class="ti-line">📅 30 апреля 2027 • 19:00</div>
-            <div class="ti-line">📍 Титов-Арена, Барнаул</div>
-            <div class="ti-seat">Сектор 2 • Ряд 10 • Место 32</div>
-          </div>
-
-          <p class="big-speech compact-speech">С&nbsp;Новым годом, внученька!</p>
+          <h2 class="big-title gold-text">Билет на концерт группы «Пикник»!</h2>
+          <p class="big-speech">С&nbsp;Новым годом, внученька!</p>
         </div>
       </div>
 
@@ -336,63 +328,40 @@
       </div>
     </section>
 
-    <!-- SLIDE 8: GRAND FINALE — Ticket 2 + Download Both PDF Tickets -->
+    <!-- SLIDE 8: GRAND FINALE — Ticket 2 + Real Native HTTPS PDF Link! -->
     <section class="slide" data-slide="finale">
       <div class="slide-body">
-        <div class="reveal-showcase showcase-ticket">
+        <div class="reveal-showcase">
           <div class="reveal-halo halo-gold"></div>
-          <img src="assets/ticket_piknik.jpg" alt="Второй билет" class="reveal-big-img anim-pop-gold" draggable="false" />
+          <img src="assets/ticket_piknik.jpg" alt="Второй билет на концерт" class="reveal-big-img anim-pop-gold" draggable="false" />
         </div>
 
-        <div class="story-card card-gold card-compact">
+        <div class="story-card card-gold">
           <div class="story-tag tag-gold">✨ ЕЩЁ ОДИН СЮРПРИЗ! ✨</div>
-          <h2 class="big-title gold-text title-compact">И второй билет на «Пикник»!</h2>
-
-          <div class="ticket-info-big">
-            <div class="ti-title">Оба билета рядышком!</div>
-            <div class="ti-line">📅 30 апреля 2027 • 19:00 • Титов-Арена</div>
-            <div class="ti-seat">Сектор 2 • Ряд 10 • Места 32 и 33</div>
-          </div>
-
-          <p class="big-speech compact-speech">Не&nbsp;идти же на&nbsp;концерт одной, внученька!</p>
+          <h2 class="big-title gold-text">И второй билет на концерт группы «Пикник»!</h2>
+          <p class="big-speech">Не&nbsp;идти же одной, внученька!</p>
         </div>
       </div>
 
       <div class="slide-footer">
-        <button id="downloadPdfBtn" class="mega-btn mega-gold mega-pulse" type="button">
+        <!-- Real direct HTTPS anchor to the PDF: works 100% natively on iPhone Safari, Chrome, Telegram, Android & Desktop! -->
+        <a id="downloadPdfBtn" class="mega-btn mega-gold mega-pulse" href="assets/podarok_7e4a9c2b.pdf">
           <span class="btn-shimmer" aria-hidden="true"></span>
           <span>🎁 Получить подарок (PDF)</span>
-        </button>
-        <div id="downloadStatus" class="download-status hidden" aria-live="polite"></div>
-        <a id="directPdfLink" class="direct-pdf-link hidden" href="#" download="Билеты_Пикник_30_апреля_2027.pdf">
-          Или нажми сюда, чтобы скачать файл напрямую
+        </a>
+        <a id="directPdfLink" class="direct-pdf-link" href="assets/podarok_7e4a9c2b.pdf" download="Bilety_Piknik.pdf">
+          Скачать файл PDF напрямую
         </a>
       </div>
     </section>
 
   </main>
 
-  <!-- Quick Surname Unlock Modal (only if page reloaded right at finale) -->
-  <div id="unlockPdfModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
-    <div class="story-card modal-card">
-      <h2 class="big-title">Напомни фамилию, внученька</h2>
-      <p class="big-speech">Чтобы открыть билеты PDF:</p>
-      <form id="unlockPdfForm" class="big-form" autocomplete="off">
-        <input id="unlockPdfInput" class="mega-input" type="text" placeholder="Фамилия..." autocapitalize="words" />
-        <div id="unlockPdfFeedback" class="big-feedback"></div>
-        <button class="mega-btn mega-gold" type="submit">
-          <span>Открыть билеты PDF</span>
-        </button>
-        <button id="cancelUnlockBtn" class="ghost-mega-btn" type="button">Отмена</button>
-      </form>
-    </div>
-  </div>
-
   <!-- Hidden native iOS Safari 17.4+ Taptic Switch -->
   <label id="iosHapticLabel" for="iosHapticSwitch" class="sr-haptic" aria-hidden="true">
     <input id="iosHapticSwitch" type="checkbox" switch />
   </label>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
