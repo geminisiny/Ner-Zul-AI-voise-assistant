@@ -4,7 +4,7 @@
   /* =========================================================
      1. STATE & CRYPTOGRAPHIC PDF UNLOCK (AES-256-GCM)
      ========================================================= */
-  const STORAGE_KEY = 'santa_mom_piknik_story_v2';
+  const STORAGE_KEY = 'ded_moroz_skazka_v3';
 
   const VALID_NAME_TOKENS = [
     'лена', 'елена', 'леночка', 'ленуся', 'ленуля', 'ленок',
@@ -88,7 +88,7 @@
           ciphertext
         );
         decryptedPdfBlob = new Blob([plainBuf], { type: 'application/pdf' });
-        try { sessionStorage.setItem('piknik_k', candidate); } catch (_) {}
+        try { sessionStorage.setItem('skazka_k', candidate); } catch (_) {}
         return true;
       } catch (_) {}
     }
@@ -97,7 +97,7 @@
 
   async function restorePdfFromSession() {
     try {
-      const k = sessionStorage.getItem('piknik_k');
+      const k = sessionStorage.getItem('skazka_k');
       if (k && !decryptedPdfBlob) {
         await tryDecryptTicketsWithText(k);
       }
@@ -820,29 +820,29 @@
     const scripts = {
       1: {
         lines: [
-          'Так-так… залезаю в мешок…',
-          'Ой, баночка какая-то попалась…',
-          'Тяну-потяну наверх!'
+          'Так-так… что тут в мешке…',
+          'Ой, баночка какая-то…',
+          'Достаю!'
         ],
-        sub: 'Дед Мороз ищет подарок в мешке…',
+        sub: 'Дед Мороз ищет подарок…',
         next: 'decoy'
       },
       2: {
         lines: [
-          'Сейчас залезу поглубже…',
-          'Ого! Что-то золотое светится!',
-          'Нашёл, внученька! Достаю!'
+          'Сейчас поищу получше…',
+          'Ого! Что-то золотое блестит!',
+          'Вот он, внученька! Достаю!'
         ],
         sub: 'Мешок сияет всё ярче и ярче…',
         next: 'ticket1'
       },
       3: {
         lines: [
-          'Заглядываю на самое донышко…',
-          'Точно! Ещё один завалился!',
-          'Вытаскиваю, внученька!'
+          'Посмотрю-ка ещё в мешке…',
+          'Точно! Ещё один остался!',
+          'Достаю, внученька!'
         ],
-        sub: 'Волшебство на самом дне мешка!',
+        sub: 'Волшебство продолжается!',
         next: 'finale'
       }
     };
@@ -894,11 +894,11 @@
     els.farewellVisual.classList.remove('surprise-mode');
     els.teaseAura.classList.add('hidden');
     els.surpriseBtn.classList.add('hidden');
-    els.farewellTag.textContent = '🎄 СЧАСТЛИВОГО НОВОГО ГОДА! 🎄';
+    els.farewellTag.textContent = '🎄 С НОВЫМ ГОДОМ! 🎄';
     els.farewellTag.classList.remove('tag-gold');
     els.farewellTitle.textContent = 'Вот и всё, внученька!';
     els.farewellTitle.classList.remove('gold-text');
-    els.farewellSpeech.textContent = 'Подарок вручён, мешок уже пустой… Пора мне, старому, дальше в зимний путь!';
+    els.farewellSpeech.textContent = 'Подарок вручён, мешок пустой… Пора мне дальше в путь!';
     els.farewellCue.textContent = 'Подожди секундочку…';
 
     farewellTimerId = setTimeout(() => {
@@ -912,12 +912,12 @@
       els.teaseAura.classList.remove('hidden');
       els.farewellTag.textContent = '✨ ПОГОДИ-КА, ВНУЧЕНЬКА! ✨';
       els.farewellTag.classList.add('tag-gold');
-      els.farewellTitle.textContent = 'На дне мешка что-то шуршит!!';
+      els.farewellTitle.textContent = 'В мешке ещё что-то шуршит!';
       els.farewellTitle.classList.add('gold-text');
-      els.farewellSpeech.textContent = 'Ой-ой! Мешок сам подпрыгивает! Кажется, я на самом донышке ещё кое-что забыл!';
+      els.farewellSpeech.textContent = 'Ой! Мешок подпрыгивает — там ещё подарок остался!';
       els.surpriseBtn.classList.remove('hidden');
       els.surpriseBtn.classList.add('mega-pulse');
-      els.farewellCue.textContent = 'Нажми на экран, чтобы Дед Мороз проверил дно мешка!';
+      els.farewellCue.textContent = 'Нажми на кнопку или на экран!';
     }, 3400);
   }
 
@@ -1146,7 +1146,7 @@
     state.slide = 'welcome';
     state.displayName = 'Лена';
     decryptedPdfBlob = null;
-    try { sessionStorage.removeItem('piknik_k'); } catch (_) {}
+    try { sessionStorage.removeItem('skazka_k'); } catch (_) {}
     saveState();
 
     els.nameInput.value = '';
