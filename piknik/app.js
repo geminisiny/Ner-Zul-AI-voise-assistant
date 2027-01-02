@@ -4,39 +4,26 @@
   /* =========================================================
      1. STATE & CRYPTOGRAPHIC PDF UNLOCK (AES-256-GCM)
      ========================================================= */
-  const STORAGE_KEY = 'santa_mom_piknik_2027_v1';
+  const STORAGE_KEY = 'santa_mom_piknik_story_v2';
 
-  // Accepted Russian variants of "Елена / Лена"
   const VALID_NAME_TOKENS = [
     'лена', 'елена', 'леночка', 'ленуся', 'ленуля', 'ленок',
     'ленчик', 'ленуська', 'еленка', 'ленулька', 'алёна', 'алена', 'алёнка', 'аленка'
   ];
 
-  // Progress stages:
-  // 0 = fresh (will pull funny borscht jar decoy)
-  // 1 = decoy pulled (will pull Ticket 1 - Seat 32)
-  // 2 = Ticket 1 claimed (waiting ~4.5s for secret bottom-of-sack bonus!)
-  // 3 = Secret bonus ready (will pull Ticket 2 - Seat 33)
-  // 4 = Both tickets collected -> "Получить подарок (PDF)" ready!
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const p = JSON.parse(raw);
         return {
-          verified: Boolean(p.verified),
-          displayName: typeof p.displayName === 'string' ? p.displayName : 'внученька',
-          stage: Number.isInteger(p.stage) ? Math.max(0, Math.min(4, p.stage)) : 0,
+          slide: typeof p.slide === 'string' ? p.slide : 'welcome',
+          displayName: typeof p.displayName === 'string' ? p.displayName : 'Лена',
           musicEnabled: p.musicEnabled !== false
         };
       }
     } catch (_) {}
-    return {
-      verified: false,
-      displayName: 'внученька',
-      stage: 0,
-      musicEnabled: true
-    };
+    return { slide: 'welcome', displayName: 'Лена', musicEnabled: true };
   }
 
   function saveState() {
@@ -46,13 +33,14 @@
   }
 
   const state = loadState();
-  let gateStep = 1; // 1 = asking name, 2 = asking surname
-  let isRummaging = false;
-  let bonusTimerId = null;
+  let currentSlide = 'welcome';
   let decryptedPdfBlob = null;
-  let activeRevealType = null; // 'decoy' | 'ticket1' | 'ticket2' | 'inspect1' | 'inspect2'
+  let isTransitioning = false;
+  let rummageTimers = [];
+  let farewellTimerId = null;
+  let farewellSurpriseReady = false;
 
-  // Extract clean surname candidates (handles full spoken phrases as well)
+  // Extract surname candidates from typed or spoken Russian text
   function extractSurnameCandidates(rawText) {
     const clean = rawText
       .toLowerCase()
@@ -61,17 +49,17 @@
       .trim();
     if (!clean) return [];
     const words = clean.split(/\s+/).filter(Boolean);
-    const candidates = new Set([clean]);
-    words.forEach((w) => candidates.add(w));
-    return Array.from(candidates);
+    const set = new Set([clean]);
+    words.forEach((w) => set.add(w));
+    return Array.from(set);
   }
 
   async function tryDecryptTicketsWithText(rawInput) {
     const candidates = extractSurnameCandidates(rawInput);
-    if (candidates.length === 0) return false;
+    if (!candidates.length) return false;
 
     const resp = await fetch('assets/tickets.enc', { cache: 'no-store' });
-    if (!resp.ok) throw new Error('Не удалось загрузить файл подарка');
+    if (!resp.ok) throw new Error('Не удалось загрузить файл');
     const buf = new Uint8Array(await resp.arrayBuffer());
     const salt = buf.slice(0, 16);
     const iv = buf.slice(16, 28);
@@ -100,18 +88,14 @@
           ciphertext
         );
         decryptedPdfBlob = new Blob([plainBuf], { type: 'application/pdf' });
-        try {
-          sessionStorage.setItem('piknik_k', candidate);
-        } catch (_) {}
+        try { sessionStorage.setItem('piknik_k', candidate); } catch (_) {}
         return true;
-      } catch (_) {
-        // Wrong passphrase -> GCM auth tag fails cleanly
-      }
+      } catch (_) {}
     }
     return false;
   }
 
-  async function restorePdfFromSessionIfPossible() {
+  async function restorePdfFromSession() {
     try {
       const k = sessionStorage.getItem('piknik_k');
       if (k && !decryptedPdfBlob) {
@@ -129,17 +113,14 @@
       return;
     }
 
-    sfx.playCelebration();
+    sfx.playGrandFanfare();
+    fx.launchFireworksShow(5);
+
     const url = URL.createObjectURL(decryptedPdfBlob);
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-
     if (isIOS) {
-      // On iPhone Safari, opening the PDF blob in a new tab lets Mom view both tickets immediately
-      // and tap Share -> Save to Files!
       const win = window.open(url, '_blank');
-      if (!win) {
-        window.location.href = url;
-      }
+      if (!win) window.location.href = url;
     } else {
       const a = document.createElement('a');
       a.href = url;
@@ -148,7 +129,6 @@
       a.click();
       a.remove();
     }
-
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
@@ -166,7 +146,6 @@
       this.nextTime = 0;
       this.currentVol = 0;
       this.fadeRaf = null;
-      this.isDucked = false;
       this.iosLabel = document.getElementById('iosHapticLabel');
 
       this.N = {
@@ -176,10 +155,8 @@
         C6: 1046.50, D6: 1174.66, E6: 1318.51, G6: 1567.98
       };
 
-      // Classic cozy Russian New Year music-box + warm piano arrangement
       this.BEAT = 0.48;
       this.score = [
-        // В ле-су ро-ди-лась ё-лоч-ка
         { d: 0.78, m: 'G4', b: ['C3', 'G3', 'E4'] },
         { d: 0.88, m: 'E5' },
         { d: 0.76, m: 'E5' },
@@ -189,7 +166,6 @@
         { d: 0.78, m: 'G4', b: ['G3', 'D4'] },
         { d: 1.24, m: 'G4' },
 
-        // В ле-су о-на рос-ла
         { d: 0.78, m: 'G4', b: ['C3', 'G3', 'E4'] },
         { d: 0.88, m: 'E5' },
         { d: 0.76, m: 'E5' },
@@ -197,7 +173,6 @@
         { d: 0.86, m: 'D5', b: ['G3', 'D4', 'B4'] },
         { d: 1.75, m: 'G5', b: ['G3', 'B3', 'D4'] },
 
-        // Зи-мой и ле-том строй-на-я
         { d: 0.78, m: 'G5', b: ['F3', 'C4', 'A4'] },
         { d: 0.92, m: 'A5' },
         { d: 0.78, m: 'A5' },
@@ -207,7 +182,6 @@
         { d: 0.82, m: 'D5', b: ['G3', 'D4', 'F4'] },
         { d: 1.18, m: 'C5', b: ['A3', 'E4', 'C5'] },
 
-        // Зе-лё-на-я бы-ла
         { d: 0.78, m: 'G4', b: ['D3', 'A3', 'F4'] },
         { d: 0.88, m: 'E5' },
         { d: 0.78, m: 'E5' },
@@ -232,12 +206,11 @@
       this.reverbIn.gain.value = 1;
       this.reverbIn.connect(this.master);
 
-      // Gentle cozy music-box hall echo
       const delay = this.ctx.createDelay(1.0);
       delay.delayTime.value = 0.34;
       const lp = this.ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 1600;
+      lp.frequency.value = 1650;
       const fb = this.ctx.createGain();
       fb.gain.value = 0.28;
       const wet = this.ctx.createGain();
@@ -317,7 +290,6 @@
     }
 
     playMusicBoxNote(freq, t, dur) {
-      // Classic cozy music-box tine (pure sine + tiny bell overtone)
       const o1 = this.ctx.createOscillator();
       const g1 = this.ctx.createGain();
       o1.type = 'sine';
@@ -375,18 +347,13 @@
         const ev = this.score[this.eventIdx];
         const t = this.nextTime;
         const durSec = ev.d * this.BEAT;
-
         if (ev.b) this.playWarmChord(ev.b, t, Math.max(1.2, durSec * 2.1));
-        if (ev.m && this.N[ev.m]) {
-          this.playMusicBoxNote(this.N[ev.m], t, Math.max(1.1, durSec * 1.8));
-        }
-
+        if (ev.m && this.N[ev.m]) this.playMusicBoxNote(this.N[ev.m], t, Math.max(1.1, durSec * 1.8));
         this.nextTime += durSec;
         this.eventIdx = (this.eventIdx + 1) % this.score.length;
       }
     }
 
-    // ---- Tactile Haptics + Cozy Sack Rustle & Sleigh Bells SFX ----
     vibrate(pattern) {
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         try { navigator.vibrate(pattern); return; } catch (_) {}
@@ -420,7 +387,16 @@
       this.vibrate(14);
       if (!state.musicEnabled || !this.ctx) return;
       const now = this.ctx.currentTime;
-      this.sfxTone(680, now, 0.06, 'triangle', 0.065, 920);
+      this.sfxTone(740, now, 0.07, 'triangle', 0.06, 1020);
+    }
+
+    playPageTurn() {
+      this.startIfEnabled();
+      this.vibrate(16);
+      if (!state.musicEnabled || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      this.sfxTone(587.33, now, 0.14, 'sine', 0.055, 880);
+      this.sfxTone(1174.66, now + 0.04, 0.18, 'sine', 0.035);
     }
 
     playSleighBells() {
@@ -428,48 +404,37 @@
       if (!this.ctx) this.initCtx();
       if (!this.ctx) return;
       const now = this.ctx.currentTime;
-      // Sparkling high metallic sleigh-bell shimmer!
-      const bellFreqs = [2093, 2637, 3136, 3520, 4186];
-      bellFreqs.forEach((f, i) => {
-        this.sfxTone(f, now + i * 0.045, 0.24, 'sine', 0.04);
+      [2093, 2637, 3136, 3520, 4186].forEach((f, i) => {
+        this.sfxTone(f, now + i * 0.045, 0.28, 'sine', 0.045);
       });
     }
 
-    playSackRustle(durationSec = 2.9) {
-      this.vibrate([18, 90, 18, 90, 22]);
+    playSackRustle(durationSec = 3.2) {
+      this.vibrate([20, 95, 22, 95, 25, 95, 30]);
       if (!state.musicEnabled) return;
       if (!this.ctx) this.initCtx();
       if (!this.ctx) return;
       const now = this.ctx.currentTime;
-
-      // Soft velvet cloth rustling (bandpass filtered white noise with hand-movement bursts!)
       try {
         const sr = this.ctx.sampleRate;
         const buf = this.ctx.createBuffer(1, Math.floor(sr * durationSec), sr);
         const data = buf.getChannelData(0);
-        for (let i = 0; i < data.length; i++) {
-          data[i] = Math.random() * 2 - 1;
-        }
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
         const src = this.ctx.createBufferSource();
         src.buffer = buf;
-
         const bp = this.ctx.createBiquadFilter();
         bp.type = 'bandpass';
-        bp.Q.value = 1.8;
-        bp.frequency.setValueAtTime(650, now);
-
+        bp.Q.value = 1.7;
+        bp.frequency.setValueAtTime(620, now);
         const g = this.ctx.createGain();
         g.gain.setValueAtTime(0.0001, now);
-
-        // 5 playful rummaging pulses
-        for (let k = 0; k < 5; k++) {
-          const t0 = now + k * 0.54;
-          bp.frequency.setValueAtTime(520 + (k % 2) * 320, t0);
-          g.gain.linearRampToValueAtTime(0.075, t0 + 0.14);
-          g.gain.linearRampToValueAtTime(0.012, t0 + 0.44);
+        for (let k = 0; k < 6; k++) {
+          const t0 = now + k * 0.50;
+          bp.frequency.setValueAtTime(480 + (k % 2) * 340, t0);
+          g.gain.linearRampToValueAtTime(0.085, t0 + 0.14);
+          g.gain.linearRampToValueAtTime(0.014, t0 + 0.42);
         }
         g.gain.linearRampToValueAtTime(0.0001, now + durationSec);
-
         src.connect(bp);
         bp.connect(g);
         g.connect(this.ctx.destination);
@@ -477,99 +442,312 @@
         src.stop(now + durationSec + 0.05);
       } catch (_) {}
 
-      // Add cozy sleigh bells mid-rummage!
-      setTimeout(() => this.playSleighBells(), 950);
-      setTimeout(() => this.playSleighBells(), 2050);
+      setTimeout(() => this.playSleighBells(), 900);
+      setTimeout(() => this.playSleighBells(), 1950);
+      setTimeout(() => this.playSleighBells(), 2750);
     }
 
     playDecoyPop() {
-      this.vibrate([20, 40, 20]);
+      this.vibrate([22, 45, 22]);
       if (!state.musicEnabled || !this.ctx) return;
       const now = this.ctx.currentTime;
-      // Funny bouncy "oops!" boing-chime
-      this.sfxTone(330, now, 0.16, 'triangle', 0.09, 520);
-      this.sfxTone(493.88, now + 0.12, 0.25, 'sine', 0.075, 392);
+      this.sfxTone(310, now, 0.16, 'triangle', 0.10, 560);
+      this.sfxTone(523.25, now + 0.12, 0.28, 'sine', 0.08, 392);
     }
 
-    playTicketReveal() {
-      this.vibrate([25, 50, 25, 50, 65]);
-      if (!state.musicEnabled || !this.ctx) return;
-      const now = this.ctx.currentTime;
-      const arp = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
-      arp.forEach((f, i) => {
-        this.sfxTone(f, now + i * 0.075, 0.85, 'sine', 0.085);
-        this.sfxTone(f * 2, now + i * 0.075 + 0.015, 0.4, 'triangle', 0.025);
-      });
-      this.playSleighBells();
-    }
-
-    playBonusTease() {
-      this.vibrate([20, 60, 30]);
+    playGrandFanfare() {
+      this.vibrate([28, 50, 28, 50, 75]);
       this.playSleighBells();
       if (!state.musicEnabled || !this.ctx) return;
       const now = this.ctx.currentTime;
-      [659.25, 783.99, 1046.5].forEach((f, i) => {
-        this.sfxTone(f, now + i * 0.08, 0.55, 'sine', 0.075);
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98, 2093.0];
+      notes.forEach((f, i) => {
+        this.sfxTone(f, now + i * 0.068, 0.95, 'sine', 0.09);
+        this.sfxTone(f * 1.5, now + i * 0.068 + 0.02, 0.45, 'triangle', 0.03);
       });
     }
 
-    playCelebration() {
-      this.vibrate([25, 40, 45]);
+    playSurpriseJingle() {
+      this.vibrate([25, 60, 35, 60, 45]);
+      this.playSleighBells();
+      setTimeout(() => this.playSleighBells(), 380);
       if (!state.musicEnabled || !this.ctx) return;
       const now = this.ctx.currentTime;
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-        this.sfxTone(f, now + i * 0.06, 0.9, 'triangle', 0.08);
+      [659.25, 783.99, 987.77, 1318.51].forEach((f, i) => {
+        this.sfxTone(f, now + i * 0.075, 0.65, 'sine', 0.085);
       });
-      this.playSleighBells();
     }
   }
 
   const sfx = new ClassicYolochkaAudio();
 
   /* =========================================================
-     3. DOM ELEMENTS
+     3. PARTICLE ENGINE: SNOWFALL + TAP SPARKLES + SACK MAGIC + FIREWORKS!
+     ========================================================= */
+  class FairytaleFX {
+    constructor() {
+      this.snowC = document.getElementById('snowCanvas');
+      this.snowCtx = this.snowC.getContext('2d');
+      this.fxC = document.getElementById('fxCanvas');
+      this.fxCtx = this.fxC.getContext('2d');
+      this.w = window.innerWidth;
+      this.h = window.innerHeight;
+      this.particles = [];
+      this.flakes = [];
+      this.bokeh = [];
+
+      this.resize();
+      window.addEventListener('resize', () => this.resize());
+      this.initSnow();
+      this.loop();
+    }
+
+    resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.w = window.innerWidth;
+      this.h = window.innerHeight;
+      [this.snowC, this.fxC].forEach((c) => {
+        c.width = this.w * dpr;
+        c.height = this.h * dpr;
+      });
+      this.snowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    initSnow() {
+      this.flakes = Array.from({ length: 78 }, (_, i) => ({
+        x: Math.random() * this.w,
+        y: Math.random() * this.h,
+        r: i < 50 ? Math.random() * 1.9 + 0.8 : Math.random() * 3.1 + 2.0,
+        vy: i < 50 ? Math.random() * 0.6 + 0.28 : Math.random() * 1.05 + 0.5,
+        vx: (Math.random() - 0.5) * 0.4,
+        d: Math.random() * Math.PI * 2,
+        a: Math.random() * 0.5 + 0.26
+      }));
+
+      this.bokeh = Array.from({ length: 16 }, () => ({
+        x: Math.random() * this.w,
+        y: Math.random() * this.h * 0.65,
+        r: Math.random() * 20 + 10,
+        p: Math.random() * Math.PI * 2
+      }));
+    }
+
+    drawStar(ctx, x, y, r, rot, color, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const rad = i % 2 === 0 ? r : r * 0.36;
+        const ang = (i * Math.PI) / 4;
+        if (i === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+        else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    burstTap(x, y) {
+      const colors = ['#ffe79e', '#ffffff', '#ffd06b', '#b8e4ff'];
+      for (let i = 0; i < 16; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = Math.random() * 3.6 + 1.2;
+        this.particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 0.8,
+          g: 0.06,
+          r: Math.random() * 4.5 + 2.2,
+          rot: Math.random() * 6.28,
+          vrot: (Math.random() - 0.5) * 0.16,
+          life: 1,
+          decay: 0.028 + Math.random() * 0.018,
+          color: colors[i % colors.length],
+          shape: i % 2 === 0 ? 'star' : 'dot'
+        });
+      }
+    }
+
+    burstFromSack(goldIntense = false) {
+      const cx = this.w / 2;
+      const cy = this.h * 0.46;
+      const count = goldIntense ? 34 : 20;
+      const colors = goldIntense
+        ? ['#fff4c4', '#ffd366', '#ffb732', '#ffffff']
+        : ['#e8f6ff', '#ffe49e', '#ffb599', '#ffffff'];
+
+      for (let i = 0; i < count; i++) {
+        const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
+        const spd = Math.random() * (goldIntense ? 7.5 : 5.5) + 2.2;
+        this.particles.push({
+          x: cx + (Math.random() - 0.5) * 70,
+          y: cy + (Math.random() - 0.5) * 30,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          g: 0.11,
+          r: Math.random() * 6.5 + 2.8,
+          rot: Math.random() * 6.28,
+          vrot: (Math.random() - 0.5) * 0.2,
+          life: 1,
+          decay: 0.016 + Math.random() * 0.012,
+          color: colors[i % colors.length],
+          shape: i % 3 === 0 ? 'confetti' : 'star'
+        });
+      }
+    }
+
+    launchFirework(cx, cy) {
+      const palettes = [
+        ['#fff4bd', '#ffd257', '#ff9d2e', '#ffffff'],
+        ['#ffe69c', '#ff6e7b', '#ffd166', '#ffffff'],
+        ['#d6f4ff', '#ffe794', '#7df0c4', '#ffffff']
+      ];
+      const pal = palettes[Math.floor(Math.random() * palettes.length)];
+      for (let i = 0; i < 46; i++) {
+        const ang = (Math.PI * 2 * i) / 46 + (Math.random() - 0.5) * 0.16;
+        const spd = Math.random() * 6.8 + 2.0;
+        this.particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 0.9,
+          g: 0.085,
+          r: Math.random() * 6.5 + 2.8,
+          rot: Math.random() * 6.28,
+          vrot: (Math.random() - 0.5) * 0.22,
+          life: 1,
+          decay: 0.011 + Math.random() * 0.008,
+          color: pal[i % pal.length],
+          shape: i % 3 === 0 ? 'confetti' : (i % 2 === 0 ? 'star' : 'dot')
+        });
+      }
+    }
+
+    launchFireworksShow(bursts = 4) {
+      for (let b = 0; b < bursts; b++) {
+        setTimeout(() => {
+          const rx = this.w * (0.22 + Math.random() * 0.56);
+          const ry = this.h * (0.18 + Math.random() * 0.32);
+          this.launchFirework(rx, ry);
+        }, b * 360);
+      }
+    }
+
+    triggerFlash() {
+      els.magicFlash.classList.remove('fire');
+      void els.magicFlash.offsetWidth;
+      els.magicFlash.classList.add('fire');
+    }
+
+    loop() {
+      // 1. Snow + warm fairy lights
+      const sctx = this.snowCtx;
+      sctx.clearRect(0, 0, this.w, this.h);
+
+      for (const b of this.bokeh) {
+        b.p += 0.016;
+        const a = 0.045 + 0.065 * (0.5 + 0.5 * Math.sin(b.p));
+        sctx.fillStyle = `rgba(255, 214, 122, ${a.toFixed(3)})`;
+        sctx.beginPath();
+        sctx.arc(b.x % this.w, b.y % this.h, b.r, 0, Math.PI * 2);
+        sctx.fill();
+      }
+
+      for (const f of this.flakes) {
+        f.d += 0.018;
+        f.y += f.vy;
+        f.x += f.vx + Math.sin(f.d) * 0.34;
+        if (f.y > this.h + 10) { f.y = -10; f.x = Math.random() * this.w; }
+        if (f.x < -10) f.x = this.w + 10;
+        if (f.x > this.w + 10) f.x = -10;
+        sctx.fillStyle = `rgba(235, 246, 255, ${f.a.toFixed(2)})`;
+        sctx.beginPath();
+        sctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        sctx.fill();
+      }
+
+      // 2. FX particles (sparkles, sack bursts, fireworks)
+      const fctx = this.fxCtx;
+      fctx.clearRect(0, 0, this.w, this.h);
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.g;
+        p.vx *= 0.985;
+        p.rot += p.vrot;
+        p.life -= p.decay;
+        if (p.life <= 0) {
+          this.particles.splice(i, 1);
+          continue;
+        }
+        if (p.shape === 'star') {
+          this.drawStar(fctx, p.x, p.y, p.r, p.rot, p.color, p.life);
+        } else if (p.shape === 'confetti') {
+          fctx.save();
+          fctx.translate(p.x, p.y);
+          fctx.rotate(p.rot);
+          fctx.globalAlpha = Math.max(0, p.life);
+          fctx.fillStyle = p.color;
+          fctx.fillRect(-p.r, -p.r * 0.5, p.r * 2, p.r);
+          fctx.restore();
+        } else {
+          fctx.save();
+          fctx.globalAlpha = Math.max(0, p.life);
+          fctx.fillStyle = p.color;
+          fctx.beginPath();
+          fctx.arc(p.x, p.y, p.r * 0.65, 0, Math.PI * 2);
+          fctx.fill();
+          fctx.restore();
+        }
+      }
+
+      requestAnimationFrame(() => this.loop());
+    }
+  }
+
+  /* =========================================================
+     4. DOM REFERENCES
      ========================================================= */
   const els = {
-    snowCanvas: document.getElementById('snowCanvas'),
+    magicFlash: document.getElementById('magicFlash'),
     secretResetBtn: document.getElementById('secretResetBtn'),
     musicBtn: document.getElementById('musicBtn'),
     musicOnIcon: document.getElementById('musicOnIcon'),
     musicOffIcon: document.getElementById('musicOffIcon'),
+    storyDeck: document.getElementById('storyDeck'),
+    slides: Array.from(document.querySelectorAll('.slide')),
 
-    gateScreen: document.getElementById('gateScreen'),
-    gateStepLabel: document.getElementById('gateStepLabel'),
-    gateQuestion: document.getElementById('gateQuestion'),
-    gateSubtext: document.getElementById('gateSubtext'),
-    gateForm: document.getElementById('gateForm'),
-    gateInput: document.getElementById('gateInput'),
-    voiceBtn: document.getElementById('voiceBtn'),
-    voiceBtnText: document.getElementById('voiceBtnText'),
-    gateFeedback: document.getElementById('gateFeedback'),
-    gateSubmitText: document.getElementById('gateSubmitText'),
+    nameForm: document.getElementById('nameForm'),
+    nameInput: document.getElementById('nameInput'),
+    nameVoiceBtn: document.getElementById('nameVoiceBtn'),
+    nameVoiceText: document.getElementById('nameVoiceText'),
+    nameFeedback: document.getElementById('nameFeedback'),
 
-    sackScreen: document.getElementById('sackScreen'),
-    santaSpeech: document.getElementById('santaSpeech'),
-    rummageBubble: document.getElementById('rummageBubble'),
-    sackTouchArea: document.getElementById('sackTouchArea'),
-    sackMitten: document.getElementById('sackMitten'),
-    sackImg: document.getElementById('sackImg'),
-    sackHint: document.getElementById('sackHint'),
-    ticketsTray: document.getElementById('ticketsTray'),
-    actionBtn: document.getElementById('actionBtn'),
-    actionBtnLabel: document.getElementById('actionBtnLabel'),
-    actionBtnSub: document.getElementById('actionBtnSub'),
+    surnameGreeting: document.getElementById('surnameGreeting'),
+    surnameForm: document.getElementById('surnameForm'),
+    surnameInput: document.getElementById('surnameInput'),
+    surnameVoiceBtn: document.getElementById('surnameVoiceBtn'),
+    surnameVoiceText: document.getElementById('surnameVoiceText'),
+    surnameFeedback: document.getElementById('surnameFeedback'),
 
-    revealModal: document.getElementById('revealModal'),
-    revealCanvas: document.getElementById('revealCanvas'),
-    revealBadge: document.getElementById('revealBadge'),
-    revealImg: document.getElementById('revealImg'),
-    revealTitle: document.getElementById('revealTitle'),
-    ticketMetaBox: document.getElementById('ticketMetaBox'),
-    ticketSeatText: document.getElementById('ticketSeatText'),
-    revealQuote: document.getElementById('revealQuote'),
-    revealCloseBtn: document.getElementById('revealCloseBtn'),
-    revealCloseText: document.getElementById('revealCloseText'),
+    rummageText: document.getElementById('rummageText'),
+    rummageStage: document.getElementById('rummageStage'),
+    rummageSub: document.getElementById('rummageSub'),
 
+    farewellVisual: document.getElementById('farewellVisual'),
+    teaseAura: document.getElementById('teaseAura'),
+    farewellTag: document.getElementById('farewellTag'),
+    farewellTitle: document.getElementById('farewellTitle'),
+    farewellSpeech: document.getElementById('farewellSpeech'),
+    surpriseBtn: document.getElementById('surpriseBtn'),
+    farewellCue: document.getElementById('farewellCue'),
+
+    downloadPdfBtn: document.getElementById('downloadPdfBtn'),
     unlockPdfModal: document.getElementById('unlockPdfModal'),
     unlockPdfForm: document.getElementById('unlockPdfForm'),
     unlockPdfInput: document.getElementById('unlockPdfInput'),
@@ -577,85 +755,189 @@
     cancelUnlockBtn: document.getElementById('cancelUnlockBtn')
   };
 
+  const fx = new FairytaleFX();
+
   /* =========================================================
-     4. COZY SNOWFALL & WARM GOLDEN FAIRY-LIGHT BOKEH
+     5. SLIDE NAVIGATION & CHOREOGRAPHY
      ========================================================= */
-  function initSnowCanvas() {
-    const c = els.snowCanvas;
-    const ctx = c.getContext('2d');
-    let w = 0, h = 0;
-
-    function resize() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      w = window.innerWidth;
-      h = window.innerHeight;
-      c.width = w * dpr;
-      c.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  function clearActiveTimers() {
+    rummageTimers.forEach((id) => clearTimeout(id));
+    rummageTimers = [];
+    if (farewellTimerId) {
+      clearTimeout(farewellTimerId);
+      farewellTimerId = null;
     }
-    resize();
-    window.addEventListener('resize', resize);
+  }
 
-    const flakes = Array.from({ length: 65 }, (_, i) => ({
-      x: Math.random() * w,
-      y: Math.random() * h,
-      r: i < 45 ? Math.random() * 1.8 + 0.7 : Math.random() * 2.5 + 1.8,
-      vy: i < 45 ? Math.random() * 0.55 + 0.25 : Math.random() * 0.85 + 0.45,
-      vx: (Math.random() - 0.5) * 0.35,
-      d: Math.random() * Math.PI * 2,
-      a: Math.random() * 0.45 + 0.22
-    }));
+  function goToSlide(slideName, persist = true) {
+    clearActiveTimers();
+    const target = els.slides.find((s) => s.dataset.slide === slideName);
+    if (!target) return;
 
-    const bokeh = Array.from({ length: 14 }, () => ({
-      x: Math.random() * w,
-      y: Math.random() * h * 0.6,
-      r: Math.random() * 18 + 8,
-      p: Math.random() * Math.PI * 2
-    }));
-
-    function loop() {
-      ctx.clearRect(0, 0, w, h);
-
-      // Soft golden New Year fairy-lights bokeh
-      for (const b of bokeh) {
-        b.p += 0.015;
-        const a = 0.04 + 0.06 * (0.5 + 0.5 * Math.sin(b.p));
-        ctx.fillStyle = `rgba(255, 214, 126, ${a.toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(b.x % w, b.y % h, b.r, 0, Math.PI * 2);
-        ctx.fill();
+    els.slides.forEach((s) => {
+      if (s === target) {
+        s.classList.remove('leaving');
+        s.classList.add('active');
+        s.scrollTop = 0;
+      } else if (s.classList.contains('active')) {
+        s.classList.remove('active');
+        s.classList.add('leaving');
+        setTimeout(() => s.classList.remove('leaving'), 500);
       }
+    });
 
-      // Snowflakes
-      for (const f of flakes) {
-        f.d += 0.016;
-        f.y += f.vy;
-        f.x += f.vx + Math.sin(f.d) * 0.3;
-        if (f.y > h + 8) { f.y = -8; f.x = Math.random() * w; }
-        if (f.x < -8) f.x = w + 8;
-        if (f.x > w + 8) f.x = -8;
-        ctx.fillStyle = `rgba(232, 245, 255, ${f.a.toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      requestAnimationFrame(loop);
+    currentSlide = slideName;
+    if (persist && slideName !== 'rummaging') {
+      state.slide = slideName;
+      saveState();
     }
-    requestAnimationFrame(loop);
+
+    if (slideName === 'askSurname') {
+      els.surnameGreeting.textContent = `Ах, ${state.displayName}! Имя-то знакомое!`;
+    } else if (slideName === 'farewell') {
+      setupFarewellSurprise();
+    } else if (slideName === 'ticket1') {
+      fx.launchFireworksShow(4);
+    } else if (slideName === 'finale') {
+      fx.launchFireworksShow(6);
+    }
+  }
+
+  function setRummageLine(txt) {
+    els.rummageText.textContent = txt;
+    els.rummageText.classList.remove('pop-text');
+    void els.rummageText.offsetWidth;
+    els.rummageText.classList.add('pop-text');
+  }
+
+  function runRummageSequence(attempt) {
+    if (isTransitioning) return;
+    isTransitioning = true;
+    clearActiveTimers();
+    goToSlide('rummaging', false);
+
+    const isGold = attempt >= 2;
+    const scripts = {
+      1: {
+        lines: [
+          'Так-так… залезаю в мешок…',
+          'Ой, баночка какая-то попалась…',
+          'Тяну-потяну наверх!'
+        ],
+        sub: 'Дед Мороз ищет подарок в мешке…',
+        next: 'decoy'
+      },
+      2: {
+        lines: [
+          'Сейчас залезу поглубже…',
+          'Ого! Что-то золотое светится!',
+          'Нашёл, внученька! Достаю!'
+        ],
+        sub: 'Мешок сияет всё ярче и ярче…',
+        next: 'ticket1'
+      },
+      3: {
+        lines: [
+          'Заглядываю на самое донышко…',
+          'Точно! Ещё один завалился!',
+          'Вытаскиваю, внученька!'
+        ],
+        sub: 'Волшебство на самом дне мешка!',
+        next: 'finale'
+      }
+    };
+
+    const cfg = scripts[attempt] || scripts[2];
+    els.rummageSub.textContent = cfg.sub;
+    setRummageLine(cfg.lines[0]);
+
+    // Restart arm + sack CSS animations cleanly
+    els.rummageStage.classList.remove('active-dig', 'intense-gold');
+    void els.rummageStage.offsetWidth;
+    els.rummageStage.classList.add('active-dig');
+    if (isGold) els.rummageStage.classList.add('intense-gold');
+
+    sfx.playSackRustle(3.2);
+
+    // Periodic magic bursts shooting out of the sack while Ded Moroz digs!
+    fx.burstFromSack(isGold);
+    rummageTimers.push(setTimeout(() => fx.burstFromSack(isGold), 700));
+    rummageTimers.push(setTimeout(() => {
+      setRummageLine(cfg.lines[1]);
+      fx.burstFromSack(isGold);
+    }, 1150));
+    rummageTimers.push(setTimeout(() => fx.burstFromSack(isGold), 1800));
+    rummageTimers.push(setTimeout(() => {
+      setRummageLine(cfg.lines[2]);
+      fx.burstFromSack(true);
+    }, 2250));
+
+    // Dramatic warm flash + transition to revealed gift!
+    rummageTimers.push(setTimeout(() => {
+      fx.triggerFlash();
+      if (attempt === 1) {
+        sfx.playDecoyPop();
+      } else {
+        sfx.playGrandFanfare();
+      }
+    }, 3050));
+
+    rummageTimers.push(setTimeout(() => {
+      els.rummageStage.classList.remove('active-dig', 'intense-gold');
+      isTransitioning = false;
+      goToSlide(cfg.next, true);
+    }, 3300));
+  }
+
+  function setupFarewellSurprise() {
+    farewellSurpriseReady = false;
+    els.farewellVisual.classList.remove('surprise-mode');
+    els.teaseAura.classList.add('hidden');
+    els.surpriseBtn.classList.add('hidden');
+    els.farewellTag.textContent = '🎄 СЧАСТЛИВОГО НОВОГО ГОДА! 🎄';
+    els.farewellTag.classList.remove('tag-gold');
+    els.farewellTitle.textContent = 'Вот и всё, внученька!';
+    els.farewellTitle.classList.remove('gold-text');
+    els.farewellSpeech.textContent = 'Подарок вручён, мешок уже пустой… Пора мне, старому, дальше в зимний путь!';
+    els.farewellCue.textContent = 'Подожди секундочку…';
+
+    farewellTimerId = setTimeout(() => {
+      if (currentSlide !== 'farewell') return;
+      farewellSurpriseReady = true;
+      sfx.playSurpriseJingle();
+      fx.burstFromSack(true);
+      fx.launchFirework(fx.w * 0.5, fx.h * 0.34);
+
+      els.farewellVisual.classList.add('surprise-mode');
+      els.teaseAura.classList.remove('hidden');
+      els.farewellTag.textContent = '✨ ПОГОДИ-КА, ВНУЧЕНЬКА! ✨';
+      els.farewellTag.classList.add('tag-gold');
+      els.farewellTitle.textContent = 'На дне мешка что-то шуршит!!';
+      els.farewellTitle.classList.add('gold-text');
+      els.farewellSpeech.textContent = 'Ой-ой! Мешок сам подпрыгивает! Кажется, я на самом донышке ещё кое-что забыл!';
+      els.surpriseBtn.classList.remove('hidden');
+      els.surpriseBtn.classList.add('mega-pulse');
+      els.farewellCue.textContent = 'Нажми на экран, чтобы Дед Мороз проверил дно мешка!';
+    }, 3400);
   }
 
   /* =========================================================
-     5. VOICE INPUT (Web Speech API - ru-RU) + GATE LOGIC
+     6. VOICE INPUT (Web Speech API ru-RU) + FORMS
      ========================================================= */
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   let activeRecognizer = null;
 
-  function startVoiceRecognition() {
+  function startVoiceFor(mode) {
     sfx.playTap();
+    const isName = mode === 'name';
+    const btn = isName ? els.nameVoiceBtn : els.surnameVoiceBtn;
+    const label = isName ? els.nameVoiceText : els.surnameVoiceText;
+    const input = isName ? els.nameInput : els.surnameInput;
+    const fb = isName ? els.nameFeedback : els.surnameFeedback;
+
     if (!SpeechRecognition) {
-      els.gateFeedback.classList.remove('is-success');
-      els.gateFeedback.textContent = 'Голосовой ввод не поддерживается этим браузером — просто напиши текстом!';
+      fb.classList.remove('is-success');
+      fb.textContent = 'Голосовой ввод недоступен — просто напиши сверху!';
       return;
     }
 
@@ -670,37 +952,41 @@
     rec.maxAlternatives = 3;
     activeRecognizer = rec;
 
-    els.voiceBtn.classList.add('listening');
-    els.voiceBtnText.textContent = 'Слушаю…';
-    els.gateFeedback.classList.remove('is-success');
-    els.gateFeedback.textContent = gateStep === 1 ? 'Скажи своё имя вслух…' : 'Скажи свою фамилию вслух…';
+    btn.classList.add('listening');
+    label.textContent = 'Слушаю тебя…';
+    fb.classList.remove('is-success');
+    fb.textContent = isName ? 'Скажи своё имя вслух…' : 'Скажи свою фамилию вслух…';
 
     rec.onresult = (event) => {
       const transcript = event.results[0][0].transcript.trim();
-      els.gateInput.value = transcript;
-      els.gateFeedback.textContent = `Услышал: «${transcript}»`;
-      setTimeout(() => handleGateSubmit(), 380);
+      input.value = transcript;
+      fb.classList.add('is-success');
+      fb.textContent = `Услышал: «${transcript}»`;
+      setTimeout(() => {
+        if (isName) handleNameSubmit();
+        else handleSurnameSubmit();
+      }, 420);
     };
 
     rec.onerror = (err) => {
-      els.gateFeedback.classList.remove('is-success');
-      els.gateFeedback.textContent = err.error === 'not-allowed'
-        ? 'Нет доступа к микрофону — просто напиши ответ вручную.'
-        : 'Не расслышал, внученька — попробуй ещё раз или напиши вручную.';
+      fb.classList.remove('is-success');
+      fb.textContent = err.error === 'not-allowed'
+        ? 'Нет доступа к микрофону — напиши ответ сверху.'
+        : 'Не расслышал, внученька — попробуй ещё раз или напиши!';
     };
 
     rec.onend = () => {
       activeRecognizer = null;
-      els.voiceBtn.classList.remove('listening');
-      els.voiceBtnText.textContent = 'Голосом';
+      btn.classList.remove('listening');
+      label.textContent = 'Сказать голосом';
     };
 
     try {
       rec.start();
     } catch (_) {
       activeRecognizer = null;
-      els.voiceBtn.classList.remove('listening');
-      els.voiceBtnText.textContent = 'Голосом';
+      btn.classList.remove('listening');
+      label.textContent = 'Сказать голосом';
     }
   }
 
@@ -719,467 +1005,127 @@
     return null;
   }
 
-  async function handleGateSubmit(e) {
+  function handleNameSubmit(e) {
     if (e) e.preventDefault();
     sfx.playTap();
-
-    const val = els.gateInput.value.trim();
+    const val = els.nameInput.value.trim();
     if (!val) {
-      els.gateFeedback.classList.remove('is-success');
-      els.gateFeedback.textContent = gateStep === 1
-        ? 'Назови или напиши своё имя, внученька!'
-        : 'Назови или напиши свою фамилию, внученька!';
+      els.nameFeedback.classList.remove('is-success');
+      els.nameFeedback.textContent = 'Напиши или скажи своё имя, внученька!';
       return;
     }
 
-    if (gateStep === 1) {
-      const matched = matchNameVariant(val);
-      if (!matched) {
-        els.gateFeedback.classList.remove('is-success');
-        els.gateFeedback.textContent = 'Хм, что-то не узнаю это имя… Попробуй ещё разок, внученька!';
-        return;
-      }
-
-      state.displayName = matched;
-      gateStep = 2;
-      els.gateInput.value = '';
-      els.gateInput.placeholder = 'Напиши свою фамилию...';
-      els.gateStepLabel.textContent = 'Знакомство • Шаг 2 из 2';
-      els.gateQuestion.textContent = `Ах, ${matched}! Имя-то знакомое!`;
-      els.gateSubtext.textContent = 'А какая у тебя фамилия, внученька? Чтобы мне, старому, точно не ошибиться!';
-      els.gateSubmitText.textContent = 'Подтвердить фамилию';
-      els.gateFeedback.classList.add('is-success');
-      els.gateFeedback.textContent = 'Ещё один вопросик — и открываем мешок!';
-      sfx.playSleighBells();
+    const matched = matchNameVariant(val);
+    if (!matched) {
+      els.nameFeedback.classList.remove('is-success');
+      els.nameFeedback.textContent = 'Хм, что-то не узнаю… Попробуй ещё разок, внученька!';
       return;
     }
 
-    // Step 2: Cryptographically verify surname by decrypting tickets.enc!
-    els.gateFeedback.classList.remove('is-success');
-    els.gateFeedback.textContent = 'Проверяю свой волшебный список…';
+    state.displayName = matched;
+    saveState();
+    sfx.playSleighBells();
+    els.nameFeedback.classList.add('is-success');
+    els.nameFeedback.textContent = `Здравствуй, ${matched}!`;
+    fx.burstTap(fx.w / 2, fx.h * 0.45);
+    setTimeout(() => goToSlide('askSurname', true), 450);
+  }
+
+  async function handleSurnameSubmit(e) {
+    if (e) e.preventDefault();
+    sfx.playTap();
+    const val = els.surnameInput.value.trim();
+    if (!val) {
+      els.surnameFeedback.classList.remove('is-success');
+      els.surnameFeedback.textContent = 'Напиши или скажи свою фамилию, внученька!';
+      return;
+    }
+
+    els.surnameFeedback.classList.remove('is-success');
+    els.surnameFeedback.textContent = 'Проверяю свой волшебный список…';
 
     try {
       const ok = await tryDecryptTicketsWithText(val);
       if (!ok) {
-        els.gateFeedback.textContent = 'Ой, с такой фамилией в моём списке подарка нет… Проверь ещё разок, внученька!';
+        els.surnameFeedback.textContent = 'Ой, с такой фамилией в списке нет… Проверь ещё разок, внученька!';
         return;
       }
 
-      state.verified = true;
-      saveState();
-      sfx.playCelebration();
-      els.gateFeedback.classList.add('is-success');
-      els.gateFeedback.textContent = `Вот ты где в моём списке, внученька! Открываю мешок…`;
-
-      setTimeout(() => {
-        showSackScreen();
-      }, 650);
+      sfx.playGrandFanfare();
+      els.surnameFeedback.classList.add('is-success');
+      els.surnameFeedback.textContent = 'Вот ты где в моём списке, внученька!';
+      fx.burstTap(fx.w / 2, fx.h * 0.45);
+      setTimeout(() => goToSlide('sackIntro', true), 520);
     } catch (_) {
-      els.gateFeedback.textContent = 'Что-то помешало проверить список — попробуй ещё раз.';
+      els.surnameFeedback.textContent = 'Не получилось проверить — попробуй ещё раз.';
     }
   }
 
   /* =========================================================
-     6. SACK RUMMAGING CHOREOGRAPHY & REVEAL
-     ========================================================= */
-  let revealAnimId = null;
-
-  function startRevealSnow(isGold) {
-    const c = els.revealCanvas;
-    const ctx = c.getContext('2d');
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    c.width = w * dpr;
-    c.height = h * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    const sparks = Array.from({ length: isGold ? 54 : 30 }, () => ({
-      x: Math.random() * w,
-      y: Math.random() * h,
-      r: Math.random() * 3.2 + 1.2,
-      vy: isGold ? -(Math.random() * 0.9 + 0.35) : (Math.random() * 0.7 + 0.3),
-      vx: (Math.random() - 0.5) * 0.6,
-      p: Math.random() * 6.28,
-      gold: isGold || Math.random() < 0.45
-    }));
-
-    function loop() {
-      ctx.clearRect(0, 0, w, h);
-      for (const s of sparks) {
-        s.p += 0.04;
-        s.y += s.vy;
-        s.x += s.vx + Math.sin(s.p) * 0.35;
-        if (s.y < -12) { s.y = h + 12; s.x = Math.random() * w; }
-        if (s.y > h + 12) { s.y = -12; s.x = Math.random() * w; }
-        const a = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(s.p));
-        ctx.fillStyle = s.gold ? `rgba(255, 224, 132, ${a.toFixed(2)})` : `rgba(232, 246, 255, ${a.toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      revealAnimId = requestAnimationFrame(loop);
-    }
-
-    if (revealAnimId) cancelAnimationFrame(revealAnimId);
-    revealAnimId = requestAnimationFrame(loop);
-  }
-
-  function showReveal(type) {
-    activeRevealType = type;
-    const isTicket = type !== 'decoy';
-    els.revealModal.classList.remove('hidden', 'closing', 'theme-gold');
-    if (isTicket) els.revealModal.classList.add('theme-gold');
-
-    if (type === 'decoy') {
-      els.revealBadge.textContent = '😂 ОЙ, НЕ ТО СХВАТИЛ!';
-      els.revealImg.src = 'assets/decoy_borscht.jpg';
-      els.revealImg.alt = 'Заправка для борща';
-      els.revealTitle.textContent = 'Заправка для борща';
-      els.ticketMetaBox.classList.add('hidden');
-      els.revealQuote.textContent =
-        '«Ой-ой, внученька, не то вытащил! Это ж баночка на хозяйство припасена была! 😂 Дай-ка я поглубже в мешок залезу — настоящий подарок точно там!»';
-      els.revealCloseText.textContent = 'Поискать ещё разок!';
-      sfx.playDecoyPop();
-    } else if (type === 'ticket1' || type === 'inspect1') {
-      els.revealBadge.textContent = '🎄 ПОДАРОК ИЗ МЕШКА • БИЛЕТ №1 🎄';
-      els.revealImg.src = 'assets/ticket_piknik.jpg';
-      els.revealImg.alt = 'Билет на концерт группы Пикник';
-      els.revealTitle.textContent = 'Билет на группу «Пикник»!';
-      els.ticketMetaBox.classList.remove('hidden');
-      els.ticketSeatText.textContent = 'Сектор 2 • Ряд 10 • Место 32';
-      els.revealQuote.textContent =
-        '«Вот он, внученька — твой главный новогодний подарок! Билет на концерт легендарной группы «Пикник»! С Новым годом!»';
-      els.revealCloseText.textContent = type === 'ticket1' ? 'Ура, забираю!' : 'Закрыть';
-      if (type === 'ticket1') sfx.playTicketReveal();
-    } else if (type === 'ticket2' || type === 'inspect2') {
-      els.revealBadge.textContent = '✨ СЮРПРИЗ СО ДНА МЕШКА • БИЛЕТ №2 ✨';
-      els.revealImg.src = 'assets/ticket_piknik.jpg';
-      els.revealImg.alt = 'Второй билет на концерт группы Пикник';
-      els.revealTitle.textContent = 'И второй билет на «Пикник»!';
-      els.ticketMetaBox.classList.remove('hidden');
-      els.ticketSeatText.textContent = 'Сектор 2 • Ряд 10 • Место 33 (рядышком!)';
-      els.revealQuote.textContent =
-        '«Чуть на самом дне не забыл, внученька! Не идти же на такой концерт одной — вот второй билет рядышком! С Новым годом!»';
-      els.revealCloseText.textContent = type === 'ticket2' ? 'Ура, забираю оба!' : 'Закрыть';
-      if (type === 'ticket2') sfx.playTicketReveal();
-    }
-
-    startRevealSnow(isTicket);
-  }
-
-  function flyTicketToSlot(slotIndex, onDone) {
-    const startRect = els.revealImg.getBoundingClientRect();
-    const targetSlot = els.ticketsTray.querySelector(`.ticket-slot[data-slot="${slotIndex}"]`);
-    if (!targetSlot || startRect.width === 0) {
-      onDone(null);
-      return;
-    }
-    const endRect = targetSlot.getBoundingClientRect();
-    const endSize = 46;
-    const startX = startRect.left + startRect.width / 2;
-    const startY = startRect.top + startRect.height / 2;
-    const endX = endRect.left + 10 + endSize / 2;
-    const endY = endRect.top + endRect.height / 2;
-    const ctrlX = (startX + endX) / 2 + (endX < startX ? -40 : 40);
-    const ctrlY = Math.min(startY, endY) - 38;
-
-    const flyer = document.createElement('div');
-    flyer.className = 'flying-ticket';
-    flyer.style.left = `${startRect.left}px`;
-    flyer.style.top = `${startRect.top}px`;
-    flyer.style.width = `${startRect.width}px`;
-    flyer.style.height = `${startRect.height}px`;
-    flyer.innerHTML = `<img src="assets/ticket_piknik.jpg" alt="" />`;
-    document.body.appendChild(flyer);
-
-    els.revealModal.classList.add('closing');
-    if (revealAnimId) {
-      cancelAnimationFrame(revealAnimId);
-      revealAnimId = null;
-    }
-
-    const MS = 640;
-    const t0 = performance.now();
-    function step(now) {
-      const t = Math.min(1, (now - t0) / MS);
-      const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      const inv = 1 - e;
-      const cx = inv * inv * startX + 2 * inv * e * ctrlX + e * e * endX;
-      const cy = inv * inv * startY + 2 * inv * e * ctrlY + e * e * endY;
-      const sz = startRect.width + (endSize - startRect.width) * e;
-
-      flyer.style.left = `${cx - sz / 2}px`;
-      flyer.style.top = `${cy - sz / 2}px`;
-      flyer.style.width = `${sz}px`;
-      flyer.style.height = `${sz}px`;
-      flyer.style.transform = `rotate(${Math.sin(e * Math.PI) * 12}deg)`;
-
-      if (t < 1) {
-        requestAnimationFrame(step);
-      } else {
-        flyer.remove();
-        sfx.playSleighBells();
-        onDone(targetSlot);
-      }
-    }
-    requestAnimationFrame(step);
-  }
-
-  function closeReveal() {
-    sfx.playTap();
-    const t = activeRevealType;
-    activeRevealType = null;
-
-    if (t === 'ticket1' || t === 'ticket2') {
-      const slotIdx = t === 'ticket1' ? 0 : 1;
-      flyTicketToSlot(slotIdx, (slotEl) => {
-        els.revealModal.classList.add('hidden');
-        els.revealModal.classList.remove('closing');
-
-        if (t === 'ticket1') {
-          state.stage = 2;
-          saveState();
-          updateSackUI();
-          scheduleSecondTicketTease();
-        } else {
-          state.stage = 4;
-          saveState();
-          updateSackUI();
-        }
-
-        if (slotEl) {
-          slotEl.classList.remove('slot-landed');
-          void slotEl.offsetWidth;
-          slotEl.classList.add('slot-landed');
-          setTimeout(() => slotEl.classList.remove('slot-landed'), 700);
-        }
-      });
-      return;
-    }
-
-    els.revealModal.classList.add('hidden');
-    els.revealModal.classList.remove('closing');
-    if (revealAnimId) {
-      cancelAnimationFrame(revealAnimId);
-      revealAnimId = null;
-    }
-
-    if (t === 'decoy') {
-      state.stage = 1;
-      saveState();
-      updateSackUI();
-    }
-  }
-
-  function scheduleSecondTicketTease() {
-    if (bonusTimerId) clearTimeout(bonusTimerId);
-    bonusTimerId = setTimeout(() => {
-      bonusTimerId = null;
-      if (state.stage !== 2) return;
-      state.stage = 3;
-      saveState();
-      sfx.playBonusTease();
-      updateSackUI();
-
-      const toast = document.createElement('div');
-      toast.className = 'bonus-toast';
-      toast.textContent = '✨ Погоди-ка! На дне мешка ещё что-то шуршит! ✨';
-      document.body.appendChild(toast);
-      setTimeout(() => toast.remove(), 3900);
-    }, 4500);
-  }
-
-  function startRummage() {
-    if (isRummaging) return;
-    if (state.stage === 2) return; // Waiting for the 4.5s surprise reveal!
-    if (state.stage === 4) {
-      triggerPdfDownload();
-      return;
-    }
-
-    isRummaging = true;
-    sfx.playTap();
-    sfx.playSackRustle(2.9);
-
-    els.sackTouchArea.classList.remove('is-teasing');
-    els.sackTouchArea.classList.add('is-rummaging');
-    els.sackMitten.classList.remove('hidden');
-    els.rummageBubble.classList.remove('hidden');
-    els.actionBtn.disabled = true;
-
-    const linesByStage = {
-      0: ['Залезаю в мешок…', 'Ой, баночка какая-то нащупалась…', 'Ага, вытаскиваю!'],
-      1: ['Сейчас поглубже поищу…', 'Шуршит красивый конвертик…', 'Нашёл, внученька!'],
-      3: ['Заглядываю на самое донышко…', 'Точно! Ещё один завалился!', 'Вытаскиваю второй!']
-    };
-    const lines = linesByStage[state.stage] || linesByStage[1];
-
-    els.rummageBubble.textContent = lines[0];
-    setTimeout(() => { if (isRummaging) els.rummageBubble.textContent = lines[1]; }, 1050);
-    setTimeout(() => { if (isRummaging) els.rummageBubble.textContent = lines[2]; }, 2150);
-
-    setTimeout(() => {
-      isRummaging = false;
-      els.sackTouchArea.classList.remove('is-rummaging');
-      els.sackMitten.classList.add('hidden');
-      els.rummageBubble.classList.add('hidden');
-
-      if (state.stage === 0) {
-        showReveal('decoy');
-      } else if (state.stage === 1) {
-        showReveal('ticket1');
-      } else if (state.stage === 3) {
-        showReveal('ticket2');
-      }
-    }, 3050);
-  }
-
-  /* =========================================================
-     7. UI SYNCHRONIZATION & RESET
+     7. INTERACTIVE TAP-TO-TURN-PAGE & EVENTS
      ========================================================= */
   function updateMusicUI() {
     els.musicOnIcon.classList.toggle('hidden', !state.musicEnabled);
     els.musicOffIcon.classList.toggle('hidden', state.musicEnabled);
   }
 
-  function updateSackUI() {
-    const slot0 = els.ticketsTray.querySelector('[data-slot="0"]');
-    const slot1 = els.ticketsTray.querySelector('[data-slot="1"]');
-
-    if (state.stage >= 2) {
-      slot0.disabled = false;
-      slot0.className = 'ticket-slot filled';
-      slot0.innerHTML = `
-        <img class="slot-thumb" src="assets/ticket_piknik.jpg" alt="" />
-        <div class="slot-info">
-          <span class="slot-title">Билет №1 • Пикник</span>
-          <span class="slot-seat">Ряд 10 • Место 32</span>
-        </div>
-      `;
-      slot0.onclick = () => { sfx.playTap(); showReveal('inspect1'); };
-    } else {
-      slot0.disabled = true;
-      slot0.className = 'ticket-slot empty';
-      slot0.innerHTML = `<span class="slot-num">Билет 1</span><span class="slot-dash">❄ ждёт в мешке</span>`;
-      slot0.onclick = null;
-    }
-
-    if (state.stage >= 4) {
-      slot1.disabled = false;
-      slot1.className = 'ticket-slot filled';
-      slot1.innerHTML = `
-        <img class="slot-thumb" src="assets/ticket_piknik.jpg" alt="" />
-        <div class="slot-info">
-          <span class="slot-title">Билет №2 • Пикник</span>
-          <span class="slot-seat">Ряд 10 • Место 33</span>
-        </div>
-      `;
-      slot1.onclick = () => { sfx.playTap(); showReveal('inspect2'); };
-    } else {
-      slot1.disabled = true;
-      slot1.className = 'ticket-slot empty';
-      slot1.innerHTML = state.stage === 3
-        ? `<span class="slot-num">Билет 2</span><span class="slot-dash">✨ шуршит на дне!</span>`
-        : `<span class="slot-num">Билет 2</span><span class="slot-dash">❄ тайна</span>`;
-      slot1.onclick = null;
-    }
-
-    els.sackTouchArea.classList.remove('is-teasing');
-    els.actionBtn.classList.remove('is-gold', 'is-muted');
-
-    if (state.stage === 0) {
-      els.santaSpeech.textContent =
-        `Вот ты где в моём списке, внученька! Залезай-ка со мной в мешок — я тут кое-что особенное для тебя припас!`;
-      els.sackHint.textContent = 'Нажми на мешок или кнопку ниже, чтобы Дед Мороз достал подарок';
-      els.actionBtn.disabled = false;
-      els.actionBtnLabel.textContent = 'Засунуть руку в мешок';
-      els.actionBtnSub.textContent = 'Посмотрим, что там внутри 🎄';
-    } else if (state.stage === 1) {
-      els.santaSpeech.textContent =
-        'Ха-ха, ну и насмешила меня эта заправка для борща! Давай-ка, внученька, теперь поглубже поищу настоящий подарок!';
-      els.sackHint.textContent = 'Нажми ещё раз — главный подарок точно в мешке!';
-      els.actionBtn.disabled = false;
-      els.actionBtnLabel.textContent = 'Поискать поглубже в мешке';
-      els.actionBtnSub.textContent = 'Теперь точно найдём нужное! ✨';
-    } else if (state.stage === 2) {
-      els.santaSpeech.textContent =
-        'Вот и всё, внученька — подарок вручён, мешок вроде бы пустой… С Новым годом тебя!';
-      els.sackHint.textContent = 'Подожди секундочку…';
-      els.actionBtn.disabled = true;
-      els.actionBtn.classList.add('is-muted');
-      els.actionBtnLabel.textContent = 'Мешок вроде бы пуст…';
-      els.actionBtnSub.textContent = 'Билет №1 уже твой 🎄';
-    } else if (state.stage === 3) {
-      els.santaSpeech.textContent =
-        'Погоди-ка, внученька! На самом донышке мешка ещё кое-что шуршит! Не идти же на такой концерт одной!';
-      els.sackHint.textContent = 'Мешок подпрыгивает — загляни на самое донышко!';
-      els.sackTouchArea.classList.add('is-teasing');
-      els.actionBtn.disabled = false;
-      els.actionBtn.classList.add('is-gold');
-      els.actionBtnLabel.textContent = 'Заглянуть на дно мешка!';
-      els.actionBtnSub.textContent = 'Там спрятан ещё один сюрприз ✨';
-    } else if (state.stage === 4) {
-      els.santaSpeech.textContent =
-        'Вот теперь оба билета у тебя, внученька! Сектор 2, ряд 10, места 32 и 33 — отличного концерта группы «Пикник» и счастливого Нового года!';
-      els.sackHint.textContent = 'Нажми кнопку ниже, чтобы скачать оба билета в одном PDF-файле';
-      els.actionBtn.disabled = false;
-      els.actionBtn.classList.add('is-gold');
-      els.actionBtnLabel.textContent = '🎁 Получить подарок (PDF-билеты)';
-      els.actionBtnSub.textContent = 'Оба билета Яндекс Афиши (30 апреля 2027)';
+  function executeAction(action) {
+    if (action === 'go-askName') {
+      sfx.playPageTurn();
+      goToSlide('askName', true);
+    } else if (action === 'go-farewell') {
+      sfx.playPageTurn();
+      goToSlide('farewell', true);
+    } else if (action === 'rummage1') {
+      sfx.playTap();
+      runRummageSequence(1);
+    } else if (action === 'rummage2') {
+      sfx.playTap();
+      runRummageSequence(2);
+    } else if (action === 'rummage3') {
+      sfx.playTap();
+      runRummageSequence(3);
     }
   }
 
-  function showSackScreen() {
-    els.gateScreen.classList.add('hidden');
-    els.sackScreen.classList.remove('hidden');
-    updateSackUI();
-    if (state.stage === 2) {
-      scheduleSecondTicketTease();
+  // Every tap creates cozy golden sparkles where Mom touched!
+  document.addEventListener('pointerdown', (e) => {
+    sfx.startIfEnabled();
+    fx.burstTap(e.clientX, e.clientY);
+  }, { passive: true });
+
+  // Tap anywhere on story slides (or press the big button!) to flip to the next slide
+  els.storyDeck.addEventListener('click', (e) => {
+    if (isTransitioning) return;
+
+    const btn = e.target.closest('[data-action]');
+    if (btn) {
+      e.stopPropagation();
+      executeAction(btn.dataset.action);
+      return;
     }
-  }
 
-  function handleSecretReset() {
-    if (isRummaging) return;
-    if (bonusTimerId) { clearTimeout(bonusTimerId); bonusTimerId = null; }
+    // Ignore taps inside inputs, forms, or explicit action buttons
+    if (e.target.closest('input, form, button')) return;
 
-    els.secretResetBtn.classList.remove('reset-pulse');
-    void els.secretResetBtn.offsetWidth;
-    els.secretResetBtn.classList.add('reset-pulse');
-    setTimeout(() => els.secretResetBtn.classList.remove('reset-pulse'), 650);
+    const activeSlide = els.slides.find((s) => s.classList.contains('active'));
+    if (!activeSlide) return;
 
-    state.verified = false;
-    state.displayName = 'внученька';
-    state.stage = 0;
-    decryptedPdfBlob = null;
-    try { sessionStorage.removeItem('piknik_k'); } catch (_) {}
-    saveState();
+    if (activeSlide.dataset.tapNext) {
+      sfx.playPageTurn();
+      goToSlide(activeSlide.dataset.tapNext, true);
+    } else if (activeSlide.dataset.tapAction) {
+      executeAction(activeSlide.dataset.tapAction);
+    } else if (activeSlide.dataset.slide === 'farewell' && farewellSurpriseReady) {
+      executeAction('rummage3');
+    }
+  });
 
-    gateStep = 1;
-    els.gateInput.value = '';
-    els.gateInput.placeholder = 'Напиши своё имя...';
-    els.gateStepLabel.textContent = 'Знакомство • Шаг 1 из 2';
-    els.gateQuestion.textContent = 'Здравствуй, внученька! С Новым годом!';
-    els.gateSubtext.textContent = 'Напомни-ка мне, старому, как тебя зовут?';
-    els.gateSubmitText.textContent = 'Ответить Деду Морозу';
-    els.gateFeedback.textContent = '';
-
-    els.revealModal.classList.add('hidden');
-    els.unlockPdfModal.classList.add('hidden');
-    els.sackScreen.classList.add('hidden');
-    els.gateScreen.classList.remove('hidden');
-    sfx.playSleighBells();
-  }
-
-  /* =========================================================
-     8. EVENT LISTENERS & BOOTSTRAP
-     ========================================================= */
-  els.gateForm.addEventListener('submit', handleGateSubmit);
-  els.voiceBtn.addEventListener('click', startVoiceRecognition);
-  els.sackTouchArea.addEventListener('click', startRummage);
-  els.actionBtn.addEventListener('click', startRummage);
-  els.revealCloseBtn.addEventListener('click', closeReveal);
-  els.secretResetBtn.addEventListener('click', handleSecretReset);
+  els.nameForm.addEventListener('submit', handleNameSubmit);
+  els.surnameForm.addEventListener('submit', handleSurnameSubmit);
+  els.nameVoiceBtn.addEventListener('click', () => startVoiceFor('name'));
+  els.surnameVoiceBtn.addEventListener('click', () => startVoiceFor('surname'));
+  els.downloadPdfBtn.addEventListener('click', triggerPdfDownload);
 
   els.musicBtn.addEventListener('click', () => {
     state.musicEnabled = !state.musicEnabled;
@@ -1189,15 +1135,39 @@
     sfx.vibrate(14);
   });
 
+  els.secretResetBtn.addEventListener('click', () => {
+    clearActiveTimers();
+    isTransitioning = false;
+    els.secretResetBtn.classList.remove('reset-pulse');
+    void els.secretResetBtn.offsetWidth;
+    els.secretResetBtn.classList.add('reset-pulse');
+    setTimeout(() => els.secretResetBtn.classList.remove('reset-pulse'), 650);
+
+    state.slide = 'welcome';
+    state.displayName = 'Лена';
+    decryptedPdfBlob = null;
+    try { sessionStorage.removeItem('piknik_k'); } catch (_) {}
+    saveState();
+
+    els.nameInput.value = '';
+    els.nameFeedback.textContent = '';
+    els.surnameInput.value = '';
+    els.surnameFeedback.textContent = '';
+    els.unlockPdfModal.classList.add('hidden');
+
+    sfx.playSleighBells();
+    goToSlide('welcome', true);
+  });
+
   els.unlockPdfForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     sfx.playTap();
     const val = els.unlockPdfInput.value.trim();
     if (!val) {
-      els.unlockPdfFeedback.textContent = 'Введи фамилию, внученька!';
+      els.unlockPdfFeedback.textContent = 'Напиши фамилию, внученька!';
       return;
     }
-    els.unlockPdfFeedback.textContent = 'Расшифровываю билеты…';
+    els.unlockPdfFeedback.textContent = 'Открываю билеты…';
     const ok = await tryDecryptTicketsWithText(val);
     if (!ok) {
       els.unlockPdfFeedback.textContent = 'Фамилия не подошла — попробуй ещё разок!';
@@ -1212,29 +1182,20 @@
     els.unlockPdfModal.classList.add('hidden');
   });
 
-  // Auto-start cozy music-box "В лесу родилась ёлочка" on first interaction with 3s fade-in
-  const unlockFirst = () => {
-    sfx.startIfEnabled();
-    document.removeEventListener('pointerdown', unlockFirst);
-    document.removeEventListener('touchstart', unlockFirst);
-  };
-  document.addEventListener('pointerdown', unlockFirst, { passive: true });
-  document.addEventListener('touchstart', unlockFirst, { passive: true });
-
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) sfx.setEnabled(false);
     else if (state.musicEnabled) sfx.setEnabled(true);
   });
 
-  // Preload artwork
+  // Preload all classic artwork
   ['assets/santa_classic.jpg', 'assets/santa_sack.jpg', 'assets/decoy_borscht.jpg', 'assets/ticket_piknik.jpg']
     .forEach((src) => { const i = new Image(); i.src = src; });
 
   updateMusicUI();
-  initSnowCanvas();
-  restorePdfFromSessionIfPossible();
+  restorePdfFromSession();
 
-  if (state.verified) {
-    showSackScreen();
-  }
+  // Restore saved slide (except transient rummaging slide)
+  const validSlides = new Set(['welcome', 'askName', 'askSurname', 'sackIntro', 'decoy', 'ticket1', 'farewell', 'finale']);
+  const startSlide = validSlides.has(state.slide) ? state.slide : 'welcome';
+  goToSlide(startSlide, false);
 })();

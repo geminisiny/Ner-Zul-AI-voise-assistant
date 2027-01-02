@@ -5,197 +5,402 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#0b1a24" />
-  <title>Новогодний подарок от Деда Мороза</title>
+  <meta name="theme-color" content="#091522" />
+  <title>Сказка от Деда Мороза</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
-  <!-- Cozy Snowfall & Fairy Lights Canvas -->
+  <!-- Layer 1: Cozy snowfall, winter aurora & warm fairy lights -->
   <canvas id="snowCanvas" aria-hidden="true"></canvas>
 
-  <!-- Main App Shell (works beautifully on both Mobile & Desktop) -->
-  <div class="app-shell">
-    <!-- Top Bar -->
-    <header class="top-bar">
-      <div class="top-left">
-        <!-- Discreet snowflake reset button for testing -->
-        <button id="secretResetBtn" class="secret-snowflake" type="button" aria-label="Снежинка">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-            <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/>
-            <path d="M12 5l2-2M12 5l-2-2M12 19l2 2M12 19l-2 2M5 12l-2-2M5 12l-2 2M19 12l2-2M19 12l2 2"/>
-          </svg>
-        </button>
+  <!-- Layer 2: Interactive tap sparkles, sack magic bursts & New Year fireworks -->
+  <canvas id="fxCanvas" aria-hidden="true"></canvas>
 
-        <div class="festive-badge">
-          <span class="badge-icon">🎄</span>
-          <span>С НОВЫМ ГОДОМ!</span>
+  <!-- Warm full-screen magic flash overlay -->
+  <div id="magicFlash" class="magic-flash" aria-hidden="true"></div>
+
+  <!-- Minimal top utility bar (discreet reset snowflake + sound toggle) -->
+  <header class="top-bar">
+    <button id="secretResetBtn" class="secret-snowflake" type="button" aria-label="Сбросить сказку">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/>
+        <path d="M12 5l2-2M12 5l-2-2M12 19l2 2M12 19l-2 2M5 12l-2-2M5 12l-2 2M19 12l-2-2M19 12l-2 2"/>
+      </svg>
+    </button>
+
+    <div class="top-garland" aria-hidden="true">
+      <span class="bulb b1"></span>
+      <span class="bulb b2"></span>
+      <span class="bulb b3"></span>
+      <span class="bulb b4"></span>
+      <span class="bulb b5"></span>
+    </div>
+
+    <button id="musicBtn" class="icon-btn" type="button" aria-label="Музыка">
+      <svg id="musicOnIcon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 18V5l12-2v13"/>
+        <circle cx="6" cy="18" r="3"/>
+        <circle cx="18" cy="16" r="3"/>
+      </svg>
+      <svg id="musicOffIcon" class="hidden" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 18V5l12-2v13"/>
+        <circle cx="6" cy="18" r="3"/>
+        <circle cx="18" cy="16" r="3"/>
+        <line x1="2" y1="2" x2="22" y2="22"/>
+      </svg>
+    </button>
+  </header>
+
+  <!-- ===============================================================
+       STORYBOOK DECK (One large, ultra-readable slide at a time!)
+       NO spoilers, NO pre-shown gift slots!
+       =============================================================== -->
+  <main class="story-deck" id="storyDeck">
+
+    <!-- SLIDE 0: Warm Greeting from Ded Moroz -->
+    <section class="slide active" data-slide="welcome" data-tap-next="askName">
+      <div class="slide-body">
+        <div class="hero-frame anim-float">
+          <div class="hero-glow"></div>
+          <img src="assets/santa_classic.jpg" alt="Дед Мороз" class="hero-img" draggable="false" />
+        </div>
+
+        <div class="story-card">
+          <div class="story-tag">🎄 С НОВЫМ ГОДОМ! 🎄</div>
+          <h1 class="big-title">Здравствуй, внученька!</h1>
+          <p class="big-speech">
+            Дед Мороз пришёл к тебе с&nbsp;настоящим новогодним чудом!
+          </p>
         </div>
       </div>
 
-      <div class="top-right">
-        <button id="musicBtn" class="icon-btn" type="button" aria-label="Музыка">
-          <svg id="musicOnIcon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 18V5l12-2v13"/>
-            <circle cx="6" cy="18" r="3"/>
-            <circle cx="18" cy="16" r="3"/>
-          </svg>
-          <svg id="musicOffIcon" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 18V5l12-2v13"/>
-            <circle cx="6" cy="18" r="3"/>
-            <circle cx="18" cy="16" r="3"/>
-            <line x1="2" y1="2" x2="22" y2="22"/>
-          </svg>
+      <div class="slide-footer">
+        <button class="mega-btn" type="button" data-action="go-askName">
+          <span class="btn-shimmer" aria-hidden="true"></span>
+          <span>Здравствуй, Дедушка! →</span>
         </button>
+        <div class="tap-cue">Нажми в любое место экрана</div>
       </div>
-    </header>
+    </section>
 
-    <!-- ===================================================
-         SCREEN 1: GREETING & NAME/SURNAME VERIFICATION
-         =================================================== -->
-    <section id="gateScreen" class="gate-screen">
-      <div class="santa-portrait-card">
-        <img src="assets/santa_classic.jpg" alt="Дед Мороз" class="santa-portrait-img" draggable="false" />
-        <div class="santa-portrait-fade"></div>
-        <div class="portrait-caption">Дед Мороз из зимней сказки</div>
-      </div>
+    <!-- SLIDE 1: Ded Moroz asks her name -->
+    <section class="slide" data-slide="askName">
+      <div class="slide-body">
+        <div class="mini-santa-badge">
+          <img src="assets/santa_classic.jpg" alt="Дед Мороз" class="mini-santa-avatar" draggable="false" />
+          <span>Дед Мороз спрашивает</span>
+        </div>
 
-      <div class="dialogue-card">
-        <div class="dialogue-step" id="gateStepLabel">Знакомство • Шаг 1 из 2</div>
-        <h1 class="dialogue-title" id="gateQuestion">Здравствуй, внученька! С Новым годом!</h1>
-        <p class="dialogue-text" id="gateSubtext">
-          Напомни-ка мне, старому, как тебя зовут?
-        </p>
+        <div class="story-card">
+          <h2 class="big-title">Как тебя зовут, внученька?</h2>
+          <p class="big-speech">
+            Напомни-ка мне, старому — напиши или скажи вслух!
+          </p>
 
-        <form id="gateForm" class="gate-form" autocomplete="off">
-          <div class="input-row">
+          <form id="nameForm" class="big-form" autocomplete="off">
             <input
-              id="gateInput"
-              class="gate-input"
+              id="nameInput"
+              class="mega-input"
               type="text"
-              placeholder="Напиши своё имя..."
+              placeholder="Твоё имя..."
               autocapitalize="words"
               enterkeyhint="go"
             />
-            <button id="voiceBtn" class="voice-btn" type="button" aria-label="Ответить голосом" title="Ответить голосом">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+            <button id="nameVoiceBtn" class="voice-mega-btn" type="button">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
                 <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
                 <line x1="12" y1="19" x2="12" y2="23"/>
                 <line x1="8" y1="23" x2="16" y2="23"/>
               </svg>
-              <span id="voiceBtnText">Голосом</span>
+              <span id="nameVoiceText">Сказать голосом</span>
             </button>
-          </div>
 
-          <div id="gateFeedback" class="gate-feedback" aria-live="polite"></div>
+            <div id="nameFeedback" class="big-feedback" aria-live="polite"></div>
 
-          <button id="gateSubmitBtn" class="primary-btn" type="submit">
-            <span class="btn-shimmer" aria-hidden="true"></span>
-            <span id="gateSubmitText">Ответить Деду Морозу</span>
-          </button>
-        </form>
+            <button class="mega-btn" type="submit">
+              <span class="btn-shimmer" aria-hidden="true"></span>
+              <span>Ответить →</span>
+            </button>
+          </form>
+        </div>
       </div>
     </section>
 
-    <!-- ===================================================
-         SCREEN 2: SANTA'S MAGIC GIFT SACK EXPERIENCE
-         =================================================== -->
-    <main id="sackScreen" class="sack-screen hidden">
-      <!-- Classic Santa Header Banner -->
-      <section class="santa-hero">
-        <img src="assets/santa_classic.jpg" alt="Дед Мороз" class="santa-hero-img" draggable="false" />
-        <div class="santa-hero-fade"></div>
-        <div class="santa-speech-wrap">
-          <div class="santa-name-tag">❄ Дед Мороз ❄</div>
-          <p class="santa-speech" id="santaSpeech">
-            Вот ты где в моём списке, внученька! Залезай-ка со мной в мешок — я тут кое-что особенное для тебя припас!
+    <!-- SLIDE 2: Ded Moroz asks her surname -->
+    <section class="slide" data-slide="askSurname">
+      <div class="slide-body">
+        <div class="mini-santa-badge">
+          <img src="assets/santa_classic.jpg" alt="Дед Мороз" class="mini-santa-avatar" draggable="false" />
+          <span>Дед Мороз проверяет список</span>
+        </div>
+
+        <div class="story-card">
+          <h2 class="big-title" id="surnameGreeting">Ах, Лена! Имя-то знакомое!</h2>
+          <p class="big-speech">
+            А какая у&nbsp;тебя фамилия, внученька? Чтобы мне точно не&nbsp;ошибиться!
+          </p>
+
+          <form id="surnameForm" class="big-form" autocomplete="off">
+            <input
+              id="surnameInput"
+              class="mega-input"
+              type="text"
+              placeholder="Твоя фамилия..."
+              autocapitalize="words"
+              enterkeyhint="go"
+            />
+
+            <button id="surnameVoiceBtn" class="voice-mega-btn" type="button">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                <line x1="12" y1="19" x2="12" y2="23"/>
+                <line x1="8" y1="23" x2="16" y2="23"/>
+              </svg>
+              <span id="surnameVoiceText">Сказать голосом</span>
+            </button>
+
+            <div id="surnameFeedback" class="big-feedback" aria-live="polite"></div>
+
+            <button class="mega-btn" type="submit">
+              <span class="btn-shimmer" aria-hidden="true"></span>
+              <span>Подтвердить →</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: Ded Moroz brings out his magic sack (NO hints of what's inside!) -->
+    <section class="slide" data-slide="sackIntro" data-tap-action="rummage1">
+      <div class="slide-body">
+        <div class="sack-theater">
+          <div class="sack-aura"></div>
+          <img src="assets/santa_sack.jpg" alt="Мешок Деда Мороза" class="sack-hero-img anim-breathe" draggable="false" />
+        </div>
+
+        <div class="story-card">
+          <div class="story-tag">✨ ВОЛШЕБНЫЙ МЕШОК ✨</div>
+          <h2 class="big-title">Нашёл тебя в списке!</h2>
+          <p class="big-speech">
+            Сейчас я сам залезу в&nbsp;мешок и&nbsp;достану для тебя подарок, внученька!
           </p>
         </div>
-      </section>
+      </div>
 
-      <!-- Interactive Velvet Gift Sack Stage -->
-      <section class="sack-stage" aria-label="Мешок Деда Мороза">
-        <div class="rummage-bubble hidden" id="rummageBubble" aria-live="polite">Так-так, что тут у нас…</div>
-
-        <button id="sackTouchArea" class="sack-visual-wrap" type="button" aria-label="Поискать в мешке">
-          <div class="sack-glow" id="sackGlow" aria-hidden="true"></div>
-          <div class="sack-sparkles" id="sackSparkles" aria-hidden="true"></div>
-          <div class="sack-mitten hidden" id="sackMitten" aria-hidden="true">🧤</div>
-          <img src="assets/santa_sack.jpg" alt="Мешок с подарками" class="sack-img" id="sackImg" draggable="false" />
+      <div class="slide-footer">
+        <button class="mega-btn mega-gold" type="button" data-action="rummage1">
+          <span class="btn-shimmer" aria-hidden="true"></span>
+          <span>Доставай, Дедушка! ✨</span>
         </button>
+        <div class="tap-cue">Нажми на экран, чтобы Дед Мороз полез в мешок</div>
+      </div>
+    </section>
 
-        <div class="sack-hint" id="sackHint">Нажми на мешок или кнопку ниже, чтобы Дед Мороз достал подарок</div>
-      </section>
-
-      <!-- Bottom Dock: 2 Ticket Slots + Action / Download Button -->
-      <footer class="bottom-dock">
-        <div class="tickets-tray" id="ticketsTray" aria-label="Найденные билеты">
-          <button class="ticket-slot empty" data-slot="0" type="button" disabled>
-            <span class="slot-num">Билет 1</span>
-            <span class="slot-dash">❄ ждёт в мешке</span>
-          </button>
-          <button class="ticket-slot empty" data-slot="1" type="button" disabled>
-            <span class="slot-num">Билет 2</span>
-            <span class="slot-dash">❄ тайна</span>
-          </button>
+    <!-- SLIDE 4: LIVE ANIMATION — Ded Moroz reaches his own sleeved hand into the sack! -->
+    <section class="slide" data-slide="rummaging">
+      <div class="slide-body rummage-layout">
+        <div class="rummage-bubble-big" id="rummageText" aria-live="polite">
+          Так-так… залезаю в мешок…
         </div>
 
-        <button id="actionBtn" class="primary-btn" type="button">
+        <div class="rummage-stage" id="rummageStage">
+          <!-- Rotating golden fairytale rays (intensify on real gift!) -->
+          <div class="magic-rays" id="magicRays" aria-hidden="true"></div>
+          <div class="sack-pulse-ring r1" aria-hidden="true"></div>
+          <div class="sack-pulse-ring r2" aria-hidden="true"></div>
+
+          <!-- Classic Ded Moroz sleeved arm + red mitten with white fur trim! -->
+          <div class="santa-arm-wrap" id="santaArm" aria-hidden="true">
+            <svg viewBox="0 0 180 230" class="santa-arm-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="coatRed" x1="0" y1="0" x2="180" y2="140" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#c6222f"/>
+                  <stop offset="55%" stop-color="#961622"/>
+                  <stop offset="100%" stop-color="#690d16"/>
+                </linearGradient>
+                <linearGradient id="furWhite" x1="0" y1="100" x2="180" y2="145" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="60%" stop-color="#eef5fc"/>
+                  <stop offset="100%" stop-color="#d2e0ee"/>
+                </linearGradient>
+                <linearGradient id="mittenRed" x1="40" y1="130" x2="140" y2="225" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#d92b38"/>
+                  <stop offset="100%" stop-color="#87141e"/>
+                </linearGradient>
+              </defs>
+              <!-- Embroidered crimson coat sleeve -->
+              <path d="M46 0 L134 0 L144 118 L36 118 Z" fill="url(#coatRed)" stroke="#e9c171" stroke-width="3"/>
+              <!-- Gold Slavic winter embroidery on sleeve -->
+              <path d="M52 24 Q90 42 128 24 M48 56 Q90 74 132 56 M44 88 Q90 104 136 88" stroke="#f5d388" stroke-width="3.2" stroke-linecap="round" opacity="0.88"/>
+              <circle cx="90" cy="40" r="5" fill="#ffe7a8"/>
+              <circle cx="90" cy="72" r="5" fill="#ffe7a8"/>
+              <!-- Fluffy white fur cuff -->
+              <rect x="26" y="106" width="128" height="36" rx="18" fill="url(#furWhite)" stroke="#d6e4f2" stroke-width="2.5"/>
+              <circle cx="42" cy="124" r="14" fill="#ffffff" opacity="0.7"/>
+              <circle cx="72" cy="122" r="16" fill="#ffffff" opacity="0.85"/>
+              <circle cx="108" cy="122" r="16" fill="#ffffff" opacity="0.85"/>
+              <circle cx="138" cy="124" r="14" fill="#ffffff" opacity="0.7"/>
+              <!-- Warm red velvet mitten with thumb -->
+              <path d="M52 138 C46 176 54 218 92 222 C128 224 140 190 134 152 L128 138 Z" fill="url(#mittenRed)" stroke="#f0c774" stroke-width="3"/>
+              <path d="M52 152 C32 158 26 178 38 190 C48 198 62 190 66 176" fill="url(#mittenRed)" stroke="#f0c774" stroke-width="3" stroke-linecap="round"/>
+              <!-- Snowflake stitched on mitten -->
+              <path d="M94 166 V196 M79 181 H109 M83 170 L105 192 M105 170 L83 192" stroke="#ffe4a4" stroke-width="2.6" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <!-- The Red Velvet Sack that squishes, stretches & glows -->
+          <div class="sack-actor" id="sackActor">
+            <img src="assets/santa_sack.jpg" alt="Мешок Деда Мороза" class="sack-actor-img" draggable="false" />
+            <div class="sack-mouth-glow" id="sackMouthGlow" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <p class="rummage-sub" id="rummageSub">Дед Мороз ищет твой подарок…</p>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: Funny Decoy — Borscht Base! -->
+    <section class="slide" data-slide="decoy" data-tap-action="rummage2">
+      <div class="slide-body">
+        <div class="reveal-showcase">
+          <div class="reveal-halo halo-funny"></div>
+          <img src="assets/decoy_borscht.jpg" alt="Заправка для борща" class="reveal-big-img anim-pop" draggable="false" />
+        </div>
+
+        <div class="story-card">
+          <div class="story-tag tag-funny">😂 ОЙ, НЕ ТО СХВАТИЛ!</div>
+          <h2 class="big-title">Заправка для борща!</h2>
+          <p class="big-speech">
+            Ой-ой, внученька, перепутал! Это ж баночка на хозяйство припасена была! Дай-ка я поглубже залезу!
+          </p>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <button class="mega-btn mega-gold" type="button" data-action="rummage2">
           <span class="btn-shimmer" aria-hidden="true"></span>
-          <span id="actionBtnLabel">Засунуть руку в мешок</span>
-          <span class="btn-sub" id="actionBtnSub">Посмотрим, что там внутри 🎄</span>
+          <span>Ищи глубже, Дедушка! →</span>
         </button>
-      </footer>
-    </main>
-  </div>
+        <div class="tap-cue">Нажми на экран, чтобы продолжить</div>
+      </div>
+    </section>
 
-  <!-- Festive Reveal Overlay (Decoy Borscht Base OR Ticket 1 / Ticket 2) -->
-  <div id="revealModal" class="reveal-overlay hidden" role="dialog" aria-modal="true" aria-label="Подарок из мешка">
-    <div class="reveal-backdrop"></div>
-    <canvas id="revealCanvas" aria-hidden="true"></canvas>
+    <!-- SLIDE 6: REAL GIFT REVEAL — Ticket 1 (NO mention of a 2nd ticket yet!) -->
+    <section class="slide" data-slide="ticket1" data-tap-next="farewell">
+      <div class="slide-body">
+        <div class="reveal-showcase">
+          <div class="reveal-halo halo-gold"></div>
+          <img src="assets/ticket_piknik.jpg" alt="Билет на концерт группы Пикник" class="reveal-big-img anim-pop-gold" draggable="false" />
+        </div>
 
-    <div class="reveal-card" id="revealCard">
-      <div class="reveal-badge" id="revealBadge">ПОДАРОК ИЗ МЕШКА</div>
+        <div class="story-card card-gold">
+          <div class="story-tag tag-gold">✨ ВОТ ОН, ТВОЙ ПОДАРОК! ✨</div>
+          <h2 class="big-title gold-text">Билет на группу «Пикник»!</h2>
 
-      <div class="reveal-art-frame" id="revealArtFrame">
-        <img id="revealImg" class="reveal-img" src="" alt="" />
+          <div class="ticket-info-big">
+            <div class="ti-title">Пикник. Вечное движение.</div>
+            <div class="ti-line">📅 30 апреля 2027 • 19:00</div>
+            <div class="ti-line">📍 Титов-Арена, Барнаул</div>
+            <div class="ti-seat">Сектор 2 • Ряд 10 • Место 32</div>
+          </div>
+
+          <p class="big-speech compact-speech">
+            С&nbsp;Новым годом, внученька! Пусть этот концерт подарит море радости!
+          </p>
+        </div>
       </div>
 
-      <h2 class="reveal-title" id="revealTitle"></h2>
+      <div class="slide-footer">
+        <button class="mega-btn mega-gold" type="button" data-action="go-farewell">
+          <span class="btn-shimmer" aria-hidden="true"></span>
+          <span>Спасибо, Дедушка! →</span>
+        </button>
+        <div class="tap-cue">Нажми на экран, чтобы продолжить</div>
+      </div>
+    </section>
 
-      <!-- Ticket details block (hidden for decoy borscht jar!) -->
-      <div id="ticketMetaBox" class="ticket-meta-box hidden">
-        <div class="tm-event">Пикник. Вечное движение.</div>
-        <div class="tm-row"><span>📅 30 апреля 2027, 19:00</span></div>
-        <div class="tm-row"><span>📍 Титов-Арена, Барнаул</span></div>
-        <div class="tm-seat" id="ticketSeatText">Сектор 2 • Ряд 10 • Место 32</div>
+    <!-- SLIDE 7: Warm Farewell -> SUDDEN SURPRISE! The sack starts jumping & jingling! -->
+    <section class="slide" data-slide="farewell">
+      <div class="slide-body">
+        <div class="farewell-visual" id="farewellVisual">
+          <img id="farewellSantaImg" src="assets/santa_classic.jpg" alt="Дед Мороз" class="hero-img farewell-img" draggable="false" />
+          <div class="farewell-sack-wrap" id="farewellSackWrap">
+            <div class="sack-aura aura-tease hidden" id="teaseAura"></div>
+            <img src="assets/santa_sack.jpg" alt="Мешок" class="farewell-sack-img" id="farewellSackImg" draggable="false" />
+          </div>
+        </div>
+
+        <div class="story-card" id="farewellCard">
+          <div class="story-tag" id="farewellTag">🎄 СЧАСТЛИВОГО НОВОГО ГОДА! 🎄</div>
+          <h2 class="big-title" id="farewellTitle">Вот и всё, внученька!</h2>
+          <p class="big-speech" id="farewellSpeech">
+            Подарок вручён, мешок уже пустой… Пора мне, старому, дальше в&nbsp;зимний путь!
+          </p>
+        </div>
       </div>
 
-      <p class="reveal-quote" id="revealQuote"></p>
-
-      <button id="revealCloseBtn" class="primary-btn reveal-btn" type="button">
-        <span class="btn-shimmer" aria-hidden="true"></span>
-        <span id="revealCloseText">Забрать!</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- Quick Surname Unlock Modal (only if page was reloaded after unlocking and Mom clicks Download PDF) -->
-  <div id="unlockPdfModal" class="reveal-overlay hidden" role="dialog" aria-modal="true" aria-label="Подтверждение фамилии">
-    <div class="reveal-backdrop"></div>
-    <div class="dialogue-card modal-unlock-card">
-      <h2 class="dialogue-title">Подтверди фамилию, внученька</h2>
-      <p class="dialogue-text">Чтобы расшифровать и скачать настоящие PDF-билеты, напомни свою фамилию:</p>
-      <form id="unlockPdfForm" class="gate-form" autocomplete="off">
-        <input id="unlockPdfInput" class="gate-input" type="text" placeholder="Фамилия..." autocapitalize="words" />
-        <div id="unlockPdfFeedback" class="gate-feedback"></div>
-        <button class="primary-btn" type="submit">
-          <span>Скачать билеты (PDF)</span>
+      <div class="slide-footer">
+        <button id="surpriseBtn" class="mega-btn mega-gold hidden" type="button" data-action="rummage3">
+          <span class="btn-shimmer" aria-hidden="true"></span>
+          <span>Что там ещё, Дедушка?! ✨</span>
         </button>
-        <button id="cancelUnlockBtn" class="ghost-btn" type="button">Отмена</button>
+        <div class="tap-cue" id="farewellCue">Подожди секундочку…</div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: GRAND FINALE — Ticket 2 + Download Both PDF Tickets! -->
+    <section class="slide" data-slide="finale">
+      <div class="slide-body">
+        <div class="reveal-showcase">
+          <div class="reveal-halo halo-gold"></div>
+          <img src="assets/ticket_piknik.jpg" alt="Второй билет на группу Пикник" class="reveal-big-img anim-pop-gold" draggable="false" />
+        </div>
+
+        <div class="story-card card-gold">
+          <div class="story-tag tag-gold">✨ СЮРПРИЗ СО ДНА МЕШКА! ✨</div>
+          <h2 class="big-title gold-text">И второй билет на «Пикник»!</h2>
+
+          <div class="ticket-info-big">
+            <div class="ti-title">Оба билета рядышком!</div>
+            <div class="ti-line">📅 30 апреля 2027 • 19:00 • Титов-Арена</div>
+            <div class="ti-seat">Сектор 2 • Ряд 10 • Места 32 и 33</div>
+          </div>
+
+          <p class="big-speech compact-speech">
+            Не&nbsp;идти же на&nbsp;такой концерт одной, внученька! Забирай оба билета!
+          </p>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <button id="downloadPdfBtn" class="mega-btn mega-gold mega-pulse" type="button">
+          <span class="btn-shimmer" aria-hidden="true"></span>
+          <span>🎁 Получить подарок (билеты PDF)</span>
+        </button>
+        <div class="tap-cue" id="downloadHint">Нажми на кнопку, чтобы открыть и сохранить оба билета</div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Quick Surname Unlock Modal (only if page reloaded right at finale before clicking Download) -->
+  <div id="unlockPdfModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="story-card modal-card">
+      <h2 class="big-title">Напомни фамилию, внученька</h2>
+      <p class="big-speech">Чтобы открыть настоящие билеты PDF:</p>
+      <form id="unlockPdfForm" class="big-form" autocomplete="off">
+        <input id="unlockPdfInput" class="mega-input" type="text" placeholder="Фамилия..." autocapitalize="words" />
+        <div id="unlockPdfFeedback" class="big-feedback"></div>
+        <button class="mega-btn mega-gold" type="submit">
+          <span>Открыть билеты PDF</span>
+        </button>
+        <button id="cancelUnlockBtn" class="ghost-mega-btn" type="button">Отмена</button>
       </form>
     </div>
   </div>
@@ -205,6 +410,6 @@
     <input id="iosHapticSwitch" type="checkbox" switch />
   </label>
 
-  <script src="app.js?v=1"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>
