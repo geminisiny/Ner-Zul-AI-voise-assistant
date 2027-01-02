@@ -35,10 +35,12 @@
   const state = loadState();
   let currentSlide = 'welcome';
   let decryptedPdfBlob = null;
+  let decryptedPdfUrl = null;
   let isTransitioning = false;
   let rummageTimers = [];
   let farewellTimerId = null;
   let farewellSurpriseReady = false;
+  const PDF_FILENAME = 'Билеты_Пикник_30_апреля_2027.pdf';
 
   // Extract surname candidates from typed or spoken Russian text
   function extractSurnameCandidates(rawText) {
@@ -88,6 +90,11 @@
           ciphertext
         );
         decryptedPdfBlob = new Blob([plainBuf], { type: 'application/pdf' });
+        if (decryptedPdfUrl) {
+          try { URL.revokeObjectURL(decryptedPdfUrl); } catch (_) {}
+        }
+        decryptedPdfUrl = URL.createObjectURL(decryptedPdfBlob);
+        syncDirectPdfLink();
         try { sessionStorage.setItem('skazka_k', candidate); } catch (_) {}
         return true;
       } catch (_) {}
@@ -104,7 +111,44 @@
     } catch (_) {}
   }
 
-  function triggerPdfDownload() {
+  function syncDirectPdfLink() {
+    if (!els.directPdfLink) return;
+    if (decryptedPdfUrl) {
+      els.directPdfLink.href = decryptedPdfUrl;
+      els.directPdfLink.setAttribute('download', PDF_FILENAME);
+    }
+  }
+
+  function showDownloadStatus(msg, showFallbackLink = false) {
+    if (els.downloadStatus) {
+      els.downloadStatus.textContent = msg;
+      els.downloadStatus.classList.remove('hidden');
+    }
+    if (els.directPdfLink && decryptedPdfUrl && showFallbackLink) {
+      syncDirectPdfLink();
+      els.directPdfLink.classList.remove('hidden');
+    }
+  }
+
+  function fallbackAnchorDownload() {
+    if (!decryptedPdfBlob) return;
+    if (!decryptedPdfUrl) {
+      decryptedPdfUrl = URL.createObjectURL(decryptedPdfBlob);
+    }
+    syncDirectPdfLink();
+
+    const a = document.createElement('a');
+    a.href = decryptedPdfUrl;
+    a.download = PDF_FILENAME;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    showDownloadStatus('Билеты скачиваются! Если не открылись — жми ссылку ниже:', true);
+  }
+
+  async function triggerPdfDownload() {
     if (!decryptedPdfBlob) {
       els.unlockPdfInput.value = '';
       els.unlockPdfFeedback.textContent = '';
@@ -116,20 +160,31 @@
     sfx.playGrandFanfare();
     fx.launchFireworksShow(5);
 
-    const url = URL.createObjectURL(decryptedPdfBlob);
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-    if (isIOS) {
-      const win = window.open(url, '_blank');
-      if (!win) window.location.href = url;
-    } else {
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'Билеты_Пикник_30_апреля_2027.pdf';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+    // 1. On iPhone / Android: native iOS Share Sheet (Save to Files / Open / Send) is the most reliable!
+    const isMobile = /iPad|iPhone|iPod|Android/i.test(navigator.userAgent);
+    if (isMobile && typeof navigator.share === 'function' && typeof File === 'function') {
+      try {
+        const pdfFile = new File([decryptedPdfBlob], PDF_FILENAME, { type: 'application/pdf' });
+        if (!navigator.canShare || navigator.canShare({ files: [pdfFile] })) {
+          showDownloadStatus('Выбери «Сохранить в Файлы» или отправь себе!', true);
+          await navigator.share({
+            files: [pdfFile],
+            title: 'Билеты на концерт группы Пикник'
+          });
+          showDownloadStatus('Билеты сохранены! Приятного концерта! 🎄', true);
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          showDownloadStatus('Нажми ещё раз, когда захочешь сохранить билеты!', true);
+          return;
+        }
+        // Any other error -> fall through cleanly to direct anchor download
+      }
     }
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+
+    // 2. Direct <a download> (works natively on Desktop & iOS Safari 13+) + visible fallback link
+    fallbackAnchorDownload();
   }
 
   /* =========================================================
@@ -286,6 +341,19 @@
         }
       } else if (this.ctx && this.master) {
         this.rampMaster(0, 320, false);
+      }
+    }
+
+    // Temporarily release iOS audio session so Safari microphone / SpeechRecognition can capture cleanly!
+    pauseForVoice() {
+      if (this.ctx && this.ctx.state === 'running') {
+        this.ctx.suspend().catch(() => {});
+      }
+    }
+
+    resumeAfterVoice() {
+      if (state.musicEnabled && this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
       }
     }
 
@@ -748,6 +816,8 @@
     farewellCue: document.getElementById('farewellCue'),
 
     downloadPdfBtn: document.getElementById('downloadPdfBtn'),
+    downloadStatus: document.getElementById('downloadStatus'),
+    directPdfLink: document.getElementById('directPdfLink'),
     unlockPdfModal: document.getElementById('unlockPdfModal'),
     unlockPdfForm: document.getElementById('unlockPdfForm'),
     unlockPdfInput: document.getElementById('unlockPdfInput'),
@@ -922,63 +992,134 @@
   }
 
   /* =========================================================
-     6. VOICE INPUT (Web Speech API ru-RU) + FORMS
+     6. VOICE INPUT (iOS Safari-safe Web Speech API ru-RU + Dictation fallback)
      ========================================================= */
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   let activeRecognizer = null;
+  let voiceSilenceTimer = null;
+  let voiceHandled = false;
+
+  function stopVoiceIfActive() {
+    if (voiceSilenceTimer) {
+      clearTimeout(voiceSilenceTimer);
+      voiceSilenceTimer = null;
+    }
+    if (activeRecognizer) {
+      try { activeRecognizer.stop(); } catch (_) {}
+    }
+  }
 
   function startVoiceFor(mode) {
-    sfx.playTap();
     const isName = mode === 'name';
     const btn = isName ? els.nameVoiceBtn : els.surnameVoiceBtn;
     const label = isName ? els.nameVoiceText : els.surnameVoiceText;
     const input = isName ? els.nameInput : els.surnameInput;
     const fb = isName ? els.nameFeedback : els.surnameFeedback;
 
-    if (!SpeechRecognition) {
-      fb.classList.remove('is-success');
-      fb.textContent = 'Голосовой ввод недоступен — просто напиши сверху!';
+    // If already listening -> stop and submit whatever was heard!
+    if (activeRecognizer) {
+      stopVoiceIfActive();
       return;
     }
 
-    if (activeRecognizer) {
-      try { activeRecognizer.stop(); } catch (_) {}
+    if (!SpeechRecognition) {
+      fb.classList.remove('is-success');
+      fb.textContent = 'Нажми микрофон 🎙 на клавиатуре внизу или напиши буквами!';
+      input.focus();
       return;
     }
+
+    // IMPORTANT on iOS Safari: release AudioContext BEFORE starting SpeechRecognition
+    // and do NOT play WebAudio tap SFX right before rec.start()!
+    sfx.pauseForVoice();
+    voiceHandled = false;
 
     const rec = new SpeechRecognition();
     rec.lang = 'ru-RU';
-    rec.interimResults = false;
+    rec.continuous = false;
+    // interimResults = true is CRITICAL on iOS Safari (with false, iOS often never fires onresult!)
+    rec.interimResults = true;
     rec.maxAlternatives = 3;
     activeRecognizer = rec;
 
-    btn.classList.add('listening');
-    label.textContent = 'Слушаю тебя…';
-    fb.classList.remove('is-success');
-    fb.textContent = isName ? 'Скажи своё имя вслух…' : 'Скажи свою фамилию вслух…';
+    let latestTranscript = '';
 
-    rec.onresult = (event) => {
-      const transcript = event.results[0][0].transcript.trim();
-      input.value = transcript;
+    btn.classList.add('listening');
+    label.textContent = 'Слушаю… (жми, если сказала)';
+    fb.classList.remove('is-success');
+    fb.textContent = isName ? 'Говори своё имя вслух…' : 'Говори свою фамилию вслух…';
+
+    const finishWithTranscript = (text) => {
+      if (voiceHandled) return;
+      const cleanTxt = (text || '').trim();
+      if (!cleanTxt) return;
+      voiceHandled = true;
+      if (voiceSilenceTimer) { clearTimeout(voiceSilenceTimer); voiceSilenceTimer = null; }
+      try { rec.stop(); } catch (_) {}
+      input.value = cleanTxt;
       fb.classList.add('is-success');
-      fb.textContent = `Услышал: «${transcript}»`;
+      fb.textContent = `Услышал: «${cleanTxt}»`;
       setTimeout(() => {
         if (isName) handleNameSubmit();
         else handleSurnameSubmit();
-      }, 420);
+      }, 360);
+    };
+
+    rec.onresult = (event) => {
+      let combined = '';
+      let hasFinal = false;
+      for (let i = 0; i < event.results.length; i++) {
+        combined += event.results[i][0].transcript + ' ';
+        if (event.results[i].isFinal) hasFinal = true;
+      }
+      latestTranscript = combined.trim();
+      if (!latestTranscript) return;
+
+      input.value = latestTranscript;
+      fb.classList.add('is-success');
+      fb.textContent = `Слышу: «${latestTranscript}»`;
+
+      // Instant match for name!
+      if (isName && matchNameVariant(latestTranscript)) {
+        finishWithTranscript(latestTranscript);
+        return;
+      }
+
+      if (hasFinal) {
+        finishWithTranscript(latestTranscript);
+        return;
+      }
+
+      // Auto-accept after 1.1s pause in speech (great UX on iOS!)
+      if (voiceSilenceTimer) clearTimeout(voiceSilenceTimer);
+      voiceSilenceTimer = setTimeout(() => {
+        finishWithTranscript(latestTranscript);
+      }, 1100);
     };
 
     rec.onerror = (err) => {
+      const code = err && err.error ? err.error : '';
       fb.classList.remove('is-success');
-      fb.textContent = err.error === 'not-allowed'
-        ? 'Нет доступа к микрофону — напиши ответ сверху.'
-        : 'Не расслышал, внученька — попробуй ещё раз или напиши!';
+      if (code === 'not-allowed' || code === 'service-not-allowed') {
+        fb.textContent = 'Разреши микрофон или нажми 🎙 на клавиатуре внизу!';
+        input.focus();
+      } else if (code === 'no-speech') {
+        fb.textContent = 'Не услышал голоса — нажми ещё раз и скажи громче!';
+      } else {
+        fb.textContent = 'Нажми микрофон 🎙 на клавиатуре внизу или напиши буквами!';
+        input.focus();
+      }
     };
 
     rec.onend = () => {
+      if (voiceSilenceTimer) { clearTimeout(voiceSilenceTimer); voiceSilenceTimer = null; }
       activeRecognizer = null;
       btn.classList.remove('listening');
       label.textContent = 'Сказать голосом';
+      sfx.resumeAfterVoice();
+      if (!voiceHandled && latestTranscript) {
+        finishWithTranscript(latestTranscript);
+      }
     };
 
     try {
@@ -987,6 +1128,10 @@
       activeRecognizer = null;
       btn.classList.remove('listening');
       label.textContent = 'Сказать голосом';
+      sfx.resumeAfterVoice();
+      fb.classList.remove('is-success');
+      fb.textContent = 'Нажми микрофон 🎙 на клавиатуре внизу или напиши буквами!';
+      input.focus();
     }
   }
 
@@ -1089,8 +1234,11 @@
   }
 
   // Every tap creates cozy golden sparkles where Mom touched!
+  // (Skip starting AudioContext when tapping the Voice button so iOS microphone stays free!)
   document.addEventListener('pointerdown', (e) => {
-    sfx.startIfEnabled();
+    if (!e.target.closest('.voice-mega-btn')) {
+      sfx.startIfEnabled();
+    }
     fx.burstTap(e.clientX, e.clientY);
   }, { passive: true });
 
@@ -1146,6 +1294,12 @@
     state.slide = 'welcome';
     state.displayName = 'Лена';
     decryptedPdfBlob = null;
+    if (decryptedPdfUrl) {
+      try { URL.revokeObjectURL(decryptedPdfUrl); } catch (_) {}
+      decryptedPdfUrl = null;
+    }
+    if (els.downloadStatus) els.downloadStatus.classList.add('hidden');
+    if (els.directPdfLink) els.directPdfLink.classList.add('hidden');
     try { sessionStorage.removeItem('skazka_k'); } catch (_) {}
     saveState();
 
@@ -1174,7 +1328,10 @@
       return;
     }
     els.unlockPdfModal.classList.add('hidden');
-    triggerPdfDownload();
+    // Don't call navigator.share after await (iOS expires user gesture); let Mom tap the big button directly!
+    showDownloadStatus('Билеты готовы! Нажми на золотую кнопку выше, чтобы сохранить PDF:', true);
+    sfx.playGrandFanfare();
+    fx.launchFireworksShow(3);
   });
 
   els.cancelUnlockBtn.addEventListener('click', () => {

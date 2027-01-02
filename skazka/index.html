@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <!-- Layer 1: Cozy snowfall & warm fairy lights -->
@@ -363,6 +363,10 @@
           <span class="btn-shimmer" aria-hidden="true"></span>
           <span>🎁 Получить подарок (PDF)</span>
         </button>
+        <div id="downloadStatus" class="download-status hidden" aria-live="polite"></div>
+        <a id="directPdfLink" class="direct-pdf-link hidden" href="#" download="Билеты_Пикник_30_апреля_2027.pdf">
+          Или нажми сюда, чтобы скачать файл напрямую
+        </a>
       </div>
     </section>
 
@@ -389,6 +393,6 @@
     <input id="iosHapticSwitch" type="checkbox" switch />
   </label>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

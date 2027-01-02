@@ -530,6 +530,24 @@ html, body {
   animation: cuePulse 2.2s ease-in-out infinite;
 }
 
+.download-status {
+  font-size: clamp(15px, 4vw, 18px);
+  font-weight: 700;
+  color: #9effc4;
+  text-align: center;
+}
+
+.direct-pdf-link {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 6px 12px;
+  font-size: clamp(15px, 4vw, 17px);
+  font-weight: 700;
+  color: #ffe8a3;
+  text-decoration: underline;
+  text-align: center;
+}
+
 @keyframes cuePulse {
   0%, 100% { opacity: 0.65; }
   50% { opacity: 1; }
